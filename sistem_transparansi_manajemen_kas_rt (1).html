@@ -1,0 +1,2848 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Transparansi & Manajemen KAS RT</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js untuk Diagram Interaktif -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Inter & FontAwesome Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar & Print Styles */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background-color: white !important;
+                color: black !important;
+            }
+            .print-shadow-none {
+                box-shadow: none !important;
+                border: 1px solid #e2e8f0 !important;
+            }
+            .chart-container {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print"></div>
+
+    <!-- Header / Navbar -->
+    <header class="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-700 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <!-- Identitas RT -->
+                <div class="flex items-start sm:items-center gap-3.5">
+                    <div id="header-logo-container" class="bg-white/15 backdrop-blur-sm p-3 rounded-xl border border-white/20 shrink-0 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center overflow-hidden">
+                        <i id="header-default-icon" class="fa-solid fa-landmark text-2xl text-emerald-100"></i>
+                        <img id="header-logo-img" src="" alt="Logo RT" class="hidden w-full h-full object-contain">
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 id="header-rt-name" class="text-xl sm:text-2xl font-bold tracking-tight">KAS RT 004 / RW 002</h1>
+                            <!-- Status Mode Badge -->
+                            <span id="mode-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-100 border border-sky-300/30">
+                                <i class="fa-solid fa-eye"></i> Mode Lihat Warga (Read-Only)
+                            </span>
+                        </div>
+                        <p id="header-rt-location" class="text-emerald-100 text-xs sm:text-sm mt-0.5">
+                            Kelurahan Margasari, Kec. Kramatwatu • Transparansi Keuangan Warga
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Header -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3 no-print">
+                    <!-- Tombol Tambah Transaksi (Hanya Muncul di Mode Pengurus) -->
+                    <button id="btn-add-tx" onclick="openTransactionModal()" class="hidden items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-900 font-semibold px-4 py-2 rounded-xl shadow-md transition-all text-sm cursor-pointer">
+                        <i class="fa-solid fa-plus-circle"></i>
+                        <span>Catat Transaksi</span>
+                    </button>
+
+                    <!-- Tombol Tambah Warga (Hanya Muncul di Mode Pengurus) -->
+                    <button id="btn-add-resident-header" onclick="openResidentModal()" class="hidden items-center gap-2 bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold px-3.5 py-2 rounded-xl shadow-md transition-all text-sm cursor-pointer" title="Tambah Data Warga Baru">
+                        <i class="fa-solid fa-user-plus"></i>
+                        <span class="hidden sm:inline">Tambah Warga</span>
+                    </button>
+
+                    <!-- Tombol Kelola Pengumuman & File (Hanya Muncul di Mode Pengurus) -->
+                    <button id="btn-manage-info" onclick="openInfoManagerModal()" class="hidden items-center gap-2 bg-sky-500 hover:bg-sky-400 text-white font-semibold px-3.5 py-2 rounded-xl shadow-md transition-all text-sm cursor-pointer" title="Kelola Pengumuman & Dokumen Unduhan Warga">
+                        <i class="fa-solid fa-bullhorn"></i>
+                        <span class="hidden sm:inline">Pengumuman & File</span>
+                    </button>
+
+                    <!-- Tombol Pengaturan RT (Hanya Muncul di Mode Pengurus) -->
+                    <button id="btn-settings-rt" onclick="openSettingsModal()" class="hidden items-center gap-2 bg-white/15 hover:bg-white/25 text-white font-medium px-3.5 py-2 rounded-xl border border-white/20 transition-all text-sm cursor-pointer" title="Pengaturan Identitas, Logo & PIN RT">
+                        <i class="fa-solid fa-gear"></i>
+                        <span class="hidden sm:inline">Identitas & Logo</span>
+                    </button>
+
+                    <!-- Tombol Login / Logout Pengurus -->
+                    <button id="btn-auth-toggle" onclick="handleAuthButtonClick()" class="inline-flex items-center gap-2 bg-white text-emerald-800 hover:bg-emerald-50 font-semibold px-4 py-2 rounded-xl shadow-sm transition-all text-sm cursor-pointer">
+                        <i class="fa-solid fa-lock"></i>
+                        <span>Login Pengurus RT</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+        <!-- Navigasi Cepat (Quick Jump Tabs) -->
+        <nav class="bg-white rounded-2xl p-2 shadow-sm border border-slate-200/80 flex flex-wrap items-center gap-1.5 no-print" aria-label="Navigasi Bagian">
+            <a href="#section-ringkasan" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition-colors">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Ringkasan & Grafik Kas</span>
+            </a>
+            <a href="#section-transaksi" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-emerald-800 hover:bg-slate-100 transition-colors">
+                <i class="fa-solid fa-book"></i>
+                <span>Buku Kas & Transaksi</span>
+            </a>
+            <a href="#section-daftar-warga" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-teal-800 hover:bg-teal-50 transition-colors">
+                <i class="fa-solid fa-users"></i>
+                <span>Daftar Warga RT</span>
+                <span id="nav-resident-badge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-teal-100 text-teal-800">0 KK</span>
+            </a>
+            <a href="#public-info-section" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-amber-800 hover:bg-amber-50 transition-colors">
+                <i class="fa-solid fa-bullhorn"></i>
+                <span>Pengumuman & Dokumen</span>
+            </a>
+        </nav>
+
+        <!-- Info Banner Pengurus & Filter Periode -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 flex flex-col xl:flex-row xl:items-center justify-between gap-4 print-shadow-none">
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-600">
+                <!-- Ketua RT -->
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-user-tie"></i>
+                    </span>
+                    <div>
+                        <span class="text-xs text-slate-400 block">Ketua RT</span>
+                        <span id="info-ketua" class="font-semibold text-slate-800">Bpk. H. Ahmad Fauzi</span>
+                    </div>
+                </div>
+                <!-- Sekretaris RT -->
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-user-pen"></i>
+                    </span>
+                    <div>
+                        <span class="text-xs text-slate-400 block">Sekretaris RT</span>
+                        <span id="info-sekretaris" class="font-semibold text-slate-800">Bpk. Budi Santoso, S.Kom.</span>
+                    </div>
+                </div>
+                <!-- Bendahara RT -->
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-file-invoice-dollar"></i>
+                    </span>
+                    <div>
+                        <span class="text-xs text-slate-400 block">Bendahara RT</span>
+                        <span id="info-bendahara" class="font-semibold text-slate-800">Ibu Siti Aminah, S.E.</span>
+                    </div>
+                </div>
+                <!-- Status Sinkronisasi -->
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-database"></i>
+                    </span>
+                    <div>
+                        <span class="text-xs text-slate-400 block">Status Sinkronisasi</span>
+                        <span id="storage-status" class="font-medium text-xs text-slate-700">Memuat data...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Bulan Global & Tombol Cetak/Ekspor -->
+            <div class="flex flex-wrap items-center gap-2.5 no-print">
+                <div class="relative">
+                    <select id="filter-period" onchange="applyFilters()" class="appearance-none bg-slate-50 border border-slate-300 text-slate-700 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 block pl-3.5 pr-9 py-2 font-medium cursor-pointer">
+                        <option value="ALL">Semua Periode (Keseluruhan)</option>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-500">
+                        <i class="fa-solid fa-chevron-down text-xs"></i>
+                    </div>
+                </div>
+
+                <button onclick="exportToCSV()" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3.5 py-2 rounded-xl text-sm transition-colors cursor-pointer" title="Unduh Laporan Excel/CSV">
+                    <i class="fa-solid fa-file-csv text-emerald-600"></i>
+                    <span>Ekspor Kas CSV</span>
+                </button>
+
+                <button onclick="window.print()" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3.5 py-2 rounded-xl text-sm transition-colors cursor-pointer" title="Cetak Laporan PDF/Kertas">
+                    <i class="fa-solid fa-print text-slate-600"></i>
+                    <span>Cetak</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Papan Pengumuman & Pusat Unduhan Dokumen (Akses Publik Warga) -->
+        <section id="public-info-section" class="grid grid-cols-1 lg:grid-cols-12 gap-6 no-print scroll-mt-24">
+            <!-- Papan Pengumuman Warga -->
+            <div class="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-bullhorn"></i>
+                        </span>
+                        <div>
+                            <h3 class="text-base sm:text-lg font-bold text-slate-800">Pengumuman & Info Warga</h3>
+                            <p class="text-xs text-slate-500">Informasi resmi dari Pengurus RT untuk seluruh warga</p>
+                        </div>
+                    </div>
+                    <button id="btn-quick-add-announcement" onclick="openInfoManagerModal('announcements')" class="hidden text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition-colors cursor-pointer">
+                        <i class="fa-solid fa-plus mr-1"></i> Kelola
+                    </button>
+                </div>
+
+                <div id="public-announcements-list" class="space-y-3 flex-grow max-h-[280px] overflow-y-auto pr-1">
+                    <!-- Diisi dinamis via JS -->
+                </div>
+            </div>
+
+            <!-- Pusat Unduhan Dokumen / File Publik -->
+            <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-folder-open"></i>
+                        </span>
+                        <div>
+                            <h3 class="text-base sm:text-lg font-bold text-slate-800">Dokumen & Unduhan Publik</h3>
+                            <p class="text-xs text-slate-500">LPJ, surat edaran, & formulir warga siap unduh</p>
+                        </div>
+                    </div>
+                    <button id="btn-quick-add-file" onclick="openInfoManagerModal('files')" class="hidden text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-lg transition-colors cursor-pointer">
+                        <i class="fa-solid fa-upload mr-1"></i> Kelola
+                    </button>
+                </div>
+
+                <div id="public-files-list" class="space-y-2.5 flex-grow max-h-[280px] overflow-y-auto pr-1">
+                    <!-- Diisi dinamis via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Ringkasan Kartu Keuangan (Summary Cards) -->
+        <section id="section-ringkasan" class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 scroll-mt-24">
+            <!-- Saldo Akhir Kas RT -->
+            <div class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-6 text-white shadow-md relative overflow-hidden print-shadow-none">
+                <div class="absolute -right-6 -bottom-6 opacity-10 text-8xl">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-emerald-100 text-sm font-medium">Saldo Akhir Kas RT</span>
+                    <span class="bg-white/20 p-2 rounded-xl">
+                        <i class="fa-solid fa-scale-balanced text-white"></i>
+                    </span>
+                </div>
+                <div class="mt-3">
+                    <h2 id="card-saldo" class="text-2xl sm:text-3xl font-extrabold tracking-tight">Rp 0</h2>
+                    <p id="card-saldo-subtitle" class="text-emerald-100 text-xs mt-1.5">Akumulasi kas bersih tersedia saat ini</p>
+                </div>
+            </div>
+
+            <!-- Total Pemasukan -->
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 relative overflow-hidden print-shadow-none">
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-500 text-sm font-medium">Total Pemasukan</span>
+                    <span class="bg-emerald-50 text-emerald-600 p-2.5 rounded-xl">
+                        <i class="fa-solid fa-arrow-trend-up"></i>
+                    </span>
+                </div>
+                <div class="mt-3">
+                    <h2 id="card-pemasukan" class="text-2xl sm:text-3xl font-bold text-emerald-600 tracking-tight">Rp 0</h2>
+                    <p id="card-pemasukan-count" class="text-slate-400 text-xs mt-1.5">0 transaksi pemasukan tercatat</p>
+                </div>
+            </div>
+
+            <!-- Total Pengeluaran -->
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 relative overflow-hidden print-shadow-none">
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-500 text-sm font-medium">Total Pengeluaran</span>
+                    <span class="bg-rose-50 text-rose-600 p-2.5 rounded-xl">
+                        <i class="fa-solid fa-arrow-trend-down"></i>
+                    </span>
+                </div>
+                <div class="mt-3">
+                    <h2 id="card-pengeluaran" class="text-2xl sm:text-3xl font-bold text-rose-600 tracking-tight">Rp 0</h2>
+                    <p id="card-pengeluaran-count" class="text-slate-400 text-xs mt-1.5">0 transaksi pengeluaran tercatat</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bagian Diagram & Visualisasi Keuangan Interaktif -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 chart-container">
+            <!-- Grafik Batang: Perbandingan Pemasukan vs Pengeluaran per Bulan -->
+            <div class="lg:col-span-6 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col print-shadow-none">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-800">Arus Kas Bulanan</h3>
+                        <p class="text-xs text-slate-500">Perbandingan Pemasukan vs Pengeluaran</p>
+                    </div>
+                    <span class="text-xs font-medium px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg">Grafik Batang</span>
+                </div>
+                <div class="relative flex-grow min-h-[260px] w-full">
+                    <canvas id="monthlyBarChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Grafik Donat 1: Sumber Pemasukan -->
+            <div class="lg:col-span-3 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col print-shadow-none">
+                <div class="mb-3">
+                    <h3 class="text-base font-bold text-slate-800">Sumber Pemasukan</h3>
+                    <p class="text-xs text-slate-500">Proporsi dana masuk RT</p>
+                </div>
+                <div class="relative flex-grow min-h-[220px] flex items-center justify-center">
+                    <canvas id="incomeDoughnutChart"></canvas>
+                    <div id="income-empty-chart" class="hidden text-center text-xs text-slate-400">Belum ada data pemasukan</div>
+                </div>
+            </div>
+
+            <!-- Grafik Donat 2: Alokasi Pengeluaran -->
+            <div class="lg:col-span-3 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col print-shadow-none">
+                <div class="mb-3">
+                    <h3 class="text-base font-bold text-slate-800">Pos Pengeluaran</h3>
+                    <p class="text-xs text-slate-500">Alokasi penggunaan dana</p>
+                </div>
+                <div class="relative flex-grow min-h-[220px] flex items-center justify-center">
+                    <canvas id="expenseDoughnutChart"></canvas>
+                    <div id="expense-empty-chart" class="hidden text-center text-xs text-slate-400">Belum ada data pengeluaran</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tabel Riwayat Transaksi & Pencarian -->
+        <section id="section-transaksi" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden print-shadow-none scroll-mt-24">
+            <!-- Header Tabel & Filter -->
+            <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800">Buku Kas & Riwayat Transaksi</h3>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Catatan transparan seluruh pemasukan dan pengeluaran dana warga</p>
+                </div>
+
+                <!-- Filter Bar -->
+                <div class="flex flex-wrap items-center gap-2.5 no-print">
+                    <!-- Pencarian -->
+                    <div class="relative flex-grow sm:flex-grow-0 sm:w-56">
+                        <input type="text" id="filter-search" oninput="applyFilters()" placeholder="Cari keterangan / warga..." class="w-full bg-slate-50 border border-slate-300 text-slate-700 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 pl-9 pr-3 py-2">
+                        <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        </div>
+                    </div>
+
+                    <!-- Filter Jenis -->
+                    <select id="filter-type" onchange="updateCategoryFilterOptions(); applyFilters();" class="bg-slate-50 border border-slate-300 text-slate-700 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3 py-2 cursor-pointer">
+                        <option value="ALL">Semua Jenis</option>
+                        <option value="PEMASUKAN">Pemasukan (+)</option>
+                        <option value="PENGELUARAN">Pengeluaran (-)</option>
+                    </select>
+
+                    <!-- Filter Kategori -->
+                    <select id="filter-category" onchange="applyFilters()" class="bg-slate-50 border border-slate-300 text-slate-700 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3 py-2 max-w-[200px] cursor-pointer">
+                        <option value="ALL">Semua Kategori</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tabel Responsif -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                            <th class="py-3.5 px-4 sm:px-6 font-semibold">Tanggal</th>
+                            <th class="py-3.5 px-4 font-semibold">Jenis & Kategori</th>
+                            <th class="py-3.5 px-4 font-semibold">Keterangan / Uraian</th>
+                            <th class="py-3.5 px-4 sm:px-6 font-semibold text-right">Nominal (Rp)</th>
+                            <th id="th-actions" class="hidden py-3.5 px-4 sm:px-6 font-semibold text-center no-print">Aksi Pengurus</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transaction-table-body" class="divide-y divide-slate-100 text-sm">
+                        <!-- Baris transaksi dirender via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State jika filter tidak menemukan hasil -->
+            <div id="table-empty-state" class="hidden py-12 px-4 text-center">
+                <div class="w-14 h-14 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-3 text-xl">
+                    <i class="fa-solid fa-folder-open"></i>
+                </div>
+                <h4 class="text-slate-700 font-semibold">Tidak ada transaksi ditemukan</h4>
+                <p class="text-slate-400 text-xs mt-1">Coba ubah kata kunci pencarian atau filter periode/kategori di atas.</p>
+            </div>
+
+            <!-- Footer Tabel -->
+            <div class="bg-slate-50/60 px-4 sm:px-6 py-3.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
+                <span id="table-count-info">Menampilkan 0 transaksi</span>
+                <span class="italic">* Data diperbarui secara transparan oleh Bendahara & Sekretaris RT</span>
+            </div>
+        </section>
+
+        <!-- ================= SECTION DAFTAR WARGA RT ================= -->
+        <section id="section-daftar-warga" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden print-shadow-none scroll-mt-24">
+            <!-- Header Daftar Warga -->
+            <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-teal-50/60 via-white to-emerald-50/40">
+                <div class="flex items-start sm:items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs text-lg">
+                        <i class="fa-solid fa-address-book"></i>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="text-lg font-bold text-slate-800">Daftar Warga RT</h3>
+                            <span id="resident-total-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-800">
+                                <i class="fa-solid fa-house-user text-[11px]"></i> 0 Warga / KK Terdaftar
+                            </span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Direktori kepala keluarga / warga berdasarkan blok, nomor rumah, kontak aktif, dan tahun pembaruan data</p>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Daftar Warga -->
+                <div class="flex flex-wrap items-center gap-2.5 no-print">
+                    <!-- Tombol + Tambah Warga (Hanya Mode Pengurus RT) -->
+                    <button id="btn-add-resident-section" onclick="openResidentModal()" class="hidden items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold px-4 py-2 rounded-xl shadow-sm transition-all text-sm cursor-pointer">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Tambah Warga</span>
+                    </button>
+
+                    <!-- Ekspor CSV Daftar Warga -->
+                    <button onclick="exportResidentsToCSV()" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3.5 py-2 rounded-xl text-sm transition-colors cursor-pointer" title="Unduh Data Warga dalam format Excel/CSV">
+                        <i class="fa-solid fa-file-csv text-teal-600"></i>
+                        <span>Ekspor Warga CSV</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filter & Pencarian Daftar Warga -->
+            <div class="px-5 sm:px-6 py-3.5 bg-slate-50/70 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 no-print">
+                <div class="relative flex-grow max-w-md">
+                    <input type="text" id="resident-filter-search" oninput="applyResidentFilters()" placeholder="Cari nama warga, blok/no rumah, atau no HP..." class="w-full bg-white border border-slate-300 text-slate-700 text-sm rounded-xl focus:ring-teal-500 focus:border-teal-500 pl-9 pr-3 py-2">
+                    <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <!-- Filter Blok -->
+                    <select id="resident-filter-blok" onchange="applyResidentFilters()" class="bg-white border border-slate-300 text-slate-700 text-sm rounded-xl focus:ring-teal-500 focus:border-teal-500 px-3 py-2 cursor-pointer">
+                        <option value="ALL">Semua Blok</option>
+                    </select>
+
+                    <!-- Filter Tahun Update -->
+                    <select id="resident-filter-year" onchange="applyResidentFilters()" class="bg-white border border-slate-300 text-slate-700 text-sm rounded-xl focus:ring-teal-500 focus:border-teal-500 px-3 py-2 cursor-pointer">
+                        <option value="ALL">Semua Tahun Update</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tabel Daftar Warga -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/90 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                            <th class="py-3.5 px-4 sm:px-6 font-semibold w-14 text-center">No</th>
+                            <th class="py-3.5 px-4 font-semibold">Nama Warga</th>
+                            <th class="py-3.5 px-4 font-semibold">Nama Blok & Nomor Rumah</th>
+                            <th class="py-3.5 px-4 font-semibold">Nomor HP</th>
+                            <th class="py-3.5 px-4 sm:px-6 font-semibold text-center">Tahun Update</th>
+                            <th id="th-resident-actions" class="hidden py-3.5 px-4 sm:px-6 font-semibold text-center no-print">Aksi Pengurus</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resident-table-body" class="divide-y divide-slate-100 text-sm">
+                        <!-- Baris warga dirender via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State Daftar Warga -->
+            <div id="resident-empty-state" class="hidden py-12 px-4 text-center">
+                <div class="w-14 h-14 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-3 text-xl">
+                    <i class="fa-solid fa-users-slash"></i>
+                </div>
+                <h4 class="text-slate-700 font-semibold">Data warga tidak ditemukan</h4>
+                <p class="text-slate-400 text-xs mt-1">Coba ubah kata kunci pencarian atau filter blok/tahun update di atas.</p>
+            </div>
+
+            <!-- Footer Tabel Warga -->
+            <div class="bg-slate-50/60 px-4 sm:px-6 py-3.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
+                <span id="resident-count-info">Menampilkan 0 warga</span>
+                <span class="italic">* Pembaruan data kependudukan & kontak warga dikelola oleh Sekretaris / Ketua RT</span>
+            </div>
+        </section>
+
+        <!-- Tanda Tangan Cetak (Hanya muncul saat Print) -->
+        <section class="hidden print:grid grid-cols-3 gap-6 pt-10 text-center text-sm">
+            <div>
+                <p class="mb-16">Mengetahui,<br><strong>Ketua RT</strong></p>
+                <p id="print-ketua" class="font-bold underline">Bpk. H. Ahmad Fauzi</p>
+            </div>
+            <div>
+                <p class="mb-16">Dicatat oleh,<br><strong>Sekretaris RT</strong></p>
+                <p id="print-sekretaris" class="font-bold underline">Bpk. Budi Santoso, S.Kom.</p>
+            </div>
+            <div>
+                <p class="mb-16">Dibuat oleh,<br><strong>Bendahara RT</strong></p>
+                <p id="print-bendahara" class="font-bold underline">Ibu Siti Aminah, S.E.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-auto py-5 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+            <p>&copy; <span id="footer-year"></span> Sistem Informasi Transparansi Kas & Data Warga RT. Hak Cipta Dilindungi.</p>
+            <p class="flex items-center gap-1.5">
+                <i class="fa-solid fa-shield-halved text-emerald-600"></i>
+                <span>Warga dapat memantau kas & direktori warga kapan saja; pengeditan khusus Pengurus RT.</span>
+            </p>
+        </div>
+    </footer>
+
+    <!-- ================= MODALS ================= -->
+
+    <!-- 1. Modal Login Pengurus RT -->
+    <div id="modal-login" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 transform transition-all">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                        <i class="fa-solid fa-user-shield"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-800">Akses Pengurus RT</h3>
+                </div>
+                <button onclick="closeModal('modal-login')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitLogin(event)" class="mt-4 space-y-4">
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Masukkan <strong>PIN Pengurus RT</strong> untuk mengaktifkan hak akses tambah, ubah, hapus data transaksi, daftar warga, pengumuman, unggah dokumen, serta pengaturan logo RT.
+                </p>
+
+                <div>
+                    <label for="input-pin" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">PIN Keamanan (6 Digit)</label>
+                    <input type="password" id="input-pin" maxlength="10" required placeholder="••••••" class="w-full text-center tracking-[0.4em] text-xl font-bold bg-slate-50 border border-slate-300 text-slate-800 rounded-xl focus:ring-emerald-500 focus:border-emerald-500 py-3 px-4">
+                    <p id="login-error-msg" class="hidden text-xs text-rose-600 mt-1.5 font-medium">
+                        <i class="fa-solid fa-circle-exclamation mr-1"></i> PIN yang Anda masukkan salah.
+                    </p>
+                </div>
+
+                <!-- Petunjuk PIN Default untuk Pengujian -->
+                <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-800">
+                    <i class="fa-solid fa-lightbulb text-amber-500 mt-0.5 text-sm"></i>
+                    <div>
+                        <span class="font-semibold">Info Pengujian:</span> PIN default adalah <code class="bg-amber-100 px-1.5 py-0.5 rounded font-bold text-amber-900">123456</code>. Anda dapat mengganti PIN ini di menu <em>Identitas & Logo</em> setelah masuk.
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="closeModal('modal-login')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors cursor-pointer">
+                        Masuk Sebagai Pengurus
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Modal Tambah / Edit Transaksi -->
+    <div id="modal-transaction" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 my-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div id="tx-modal-icon" class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                        <i class="fa-solid fa-file-pen"></i>
+                    </div>
+                    <h3 id="tx-modal-title" class="text-lg font-bold text-slate-800">Catat Transaksi Kas RT</h3>
+                </div>
+                <button onclick="closeModal('modal-transaction')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitTransaction(event)" class="mt-4 space-y-4">
+                <input type="hidden" id="tx-id">
+
+                <!-- Pilihan Jenis Transaksi (Pemasukan / Pengeluaran) -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Jenis Transaksi</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="tx-type" value="PEMASUKAN" checked onchange="populateTxCategories()" class="peer sr-only">
+                            <div class="p-3 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50/70 text-center transition-all">
+                                <i class="fa-solid fa-circle-arrow-down text-emerald-600 text-lg mb-1 block"></i>
+                                <span class="text-sm font-bold text-slate-700 peer-checked:text-emerald-800">Pemasukan (+)</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="tx-type" value="PENGELUARAN" onchange="populateTxCategories()" class="peer sr-only">
+                            <div class="p-3 rounded-xl border-2 border-slate-200 peer-checked:border-rose-600 peer-checked:bg-rose-50/70 text-center transition-all">
+                                <i class="fa-solid fa-circle-arrow-up text-rose-600 text-lg mb-1 block"></i>
+                                <span class="text-sm font-bold text-slate-700 peer-checked:text-rose-800">Pengeluaran (-)</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Tanggal -->
+                    <div>
+                        <label for="tx-date" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Tanggal Transaksi</label>
+                        <input type="date" id="tx-date" required class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3.5 py-2.5">
+                    </div>
+
+                    <!-- Nominal -->
+                    <div>
+                        <label for="tx-amount" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Nominal (Rupiah)</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-500 font-semibold text-sm">Rp</span>
+                            <input type="number" id="tx-amount" min="100" step="100" required placeholder="50000" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl focus:ring-emerald-500 focus:border-emerald-500 pl-10 pr-3.5 py-2.5">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kategori -->
+                <div>
+                    <label for="tx-category" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Sumber / Kategori</label>
+                    <select id="tx-category" required class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3.5 py-2.5 cursor-pointer">
+                        <!-- Diisi dinamis oleh JS -->
+                    </select>
+                </div>
+
+                <!-- Keterangan -->
+                <div>
+                    <label for="tx-description" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Keterangan / Detail Transaksi</label>
+                    <textarea id="tx-description" rows="2" required placeholder="Contoh: Iuran bulanan 25 KK Blok A, atau Pembelian 2 lampu LED jalan utama..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3.5 py-2.5"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modal-transaction')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors cursor-pointer">
+                        <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan Transaksi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Modal Konfirmasi Hapus Transaksi (Pengganti confirm() browser) -->
+    <div id="modal-delete" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3 text-xl">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800">Hapus Transaksi Ini?</h3>
+            <p id="delete-tx-preview" class="text-xs sm:text-sm text-slate-500 mt-1.5">
+                Data transaksi yang dihapus akan langsung memperbarui saldo kas RT.
+            </p>
+            <input type="hidden" id="delete-tx-id">
+            <div class="flex items-center justify-center gap-3 mt-5">
+                <button onclick="closeModal('modal-delete')" class="flex-1 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
+                    Batal
+                </button>
+                <button onclick="confirmDeleteTransaction()" class="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition-colors cursor-pointer">
+                    Ya, Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Modal Pengaturan Identitas RT, Upload Logo & Ubah PIN -->
+    <div id="modal-settings" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 my-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
+                        <i class="fa-solid fa-sliders"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-800">Pengaturan Identitas, Logo & PIN RT</h3>
+                </div>
+                <button onclick="closeModal('modal-settings')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitSettings(event)" class="mt-4 space-y-4">
+                <!-- Upload Logo RT -->
+                <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-3.5">
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">Logo Wilayah / Paguyuban RT</label>
+                    <div class="flex items-center gap-4">
+                        <div class="w-16 h-16 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
+                            <i id="settings-logo-placeholder" class="fa-solid fa-landmark text-2xl text-slate-400"></i>
+                            <img id="settings-logo-preview" src="" alt="Preview Logo" class="hidden w-full h-full object-contain">
+                        </div>
+                        <div class="flex-grow space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label for="set-logo-file" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg cursor-pointer transition-colors">
+                                    <i class="fa-solid fa-image"></i>
+                                    <span>Upload Logo</span>
+                                </label>
+                                <input type="file" id="set-logo-file" accept="image/png, image/jpeg, image/webp, image/svg+xml" onchange="handleLogoUpload(event)" class="hidden">
+                                <button type="button" id="btn-remove-logo" onclick="removeLogo()" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium rounded-lg cursor-pointer transition-colors">
+                                    <i class="fa-solid fa-trash-can"></i> Hapus
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-slate-400">Format PNG/JPG/SVG (otomatis dikompres agar ringan).</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="set-rt-name" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Nama Wilayah RT / RW</label>
+                    <input type="text" id="set-rt-name" required class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3.5 py-2">
+                </div>
+
+                <div>
+                    <label for="set-rt-location" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Desa / Kelurahan & Kecamatan</label>
+                    <input type="text" id="set-rt-location" required class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3.5 py-2">
+                </div>
+
+                <div class="space-y-3">
+                    <div>
+                        <label for="set-ketua" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Nama Ketua RT</label>
+                        <input type="text" id="set-ketua" required class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3.5 py-2">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="set-sekretaris" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Nama Sekretaris RT</label>
+                            <input type="text" id="set-sekretaris" required class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3.5 py-2">
+                        </div>
+                        <div>
+                            <label for="set-bendahara" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Nama Bendahara RT</label>
+                            <input type="text" id="set-bendahara" required class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3.5 py-2">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100">
+                    <label for="set-new-pin" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Ubah PIN Pengurus RT (Opsional)</label>
+                    <input type="text" id="set-new-pin" minlength="4" maxlength="10" placeholder="Biarkan kosong jika tidak ingin mengubah PIN" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3.5 py-2">
+                    <p class="text-[11px] text-slate-400 mt-1">Gunakan kombinasi angka yang mudah diingat oleh Ketua, Sekretaris, & Bendahara RT.</p>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="resetDemoData()" class="text-xs text-rose-600 hover:text-rose-700 font-medium underline cursor-pointer">
+                        Reset ke Data Simulasi Awal
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeModal('modal-settings')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer">
+                            Simpan Pengaturan
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. Modal Kelola Pengumuman & Unduh File Publik (Admin Only) -->
+    <div id="modal-info-manager" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 my-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+                        <i class="fa-solid fa-bullhorn"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800">Kelola Pengumuman & Dokumen Publik</h3>
+                        <p class="text-xs text-slate-500">Konten yang ditambahkan langsung tampil dan dapat diunduh warga</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('modal-info-manager')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Tabs Navigasi -->
+            <div class="flex gap-2 mt-4 border-b border-slate-200 pb-2">
+                <button type="button" id="tab-btn-announcements" onclick="switchInfoTab('announcements')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white transition-colors cursor-pointer">
+                    <i class="fa-solid fa-bullhorn mr-1.5"></i> Pengumuman Warga
+                </button>
+                <button type="button" id="tab-btn-files" onclick="switchInfoTab('files')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer">
+                    <i class="fa-solid fa-file-arrow-up mr-1.5"></i> Unggah File / Dokumen
+                </button>
+            </div>
+
+            <!-- TAB 1: PENGUMUMAN -->
+            <div id="tab-panel-announcements" class="mt-4 space-y-5">
+                <form onsubmit="submitAnnouncement(event)" class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-3">
+                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Buat Pengumuman Baru</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="sm:col-span-2">
+                            <input type="text" id="ann-title" required placeholder="Judul pengumuman (Misal: Jadwal Kerja Bakti Minggu Ini)" class="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3.5 py-2">
+                        </div>
+                        <div>
+                            <select id="ann-priority" class="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3 py-2 cursor-pointer">
+                                <option value="INFO">Info Umum</option>
+                                <option value="PENTING">Penting / Mendesak</option>
+                                <option value="KEGIATAN">Agenda / Kegiatan</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <textarea id="ann-content" rows="2" required placeholder="Tulis isi pengumuman lengkap untuk warga RT..." class="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-emerald-500 focus:border-emerald-500 px-3.5 py-2"></textarea>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer">
+                            <i class="fa-solid fa-paper-plane"></i> Terbitkan Pengumuman
+                        </button>
+                    </div>
+                </form>
+
+                <div>
+                    <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Daftar Pengumuman Aktif</h4>
+                    <div id="admin-announcements-list" class="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                        <!-- Diisi dinamis -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: UNGGAH FILE PUBLIK -->
+            <div id="tab-panel-files" class="hidden mt-4 space-y-5">
+                <form onsubmit="submitPublicFile(event)" class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-3">
+                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Unggah Dokumen untuk Diunduh Warga</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Judul / Nama Dokumen</label>
+                            <input type="text" id="file-title" required placeholder="Contoh: LPJ Kas RT Triwulan I 2026" class="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-sky-500 focus:border-sky-500 px-3.5 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pilih File (PDF, Word, Excel, Gambar)</label>
+                            <input type="file" id="file-upload-input" required accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.txt" class="w-full bg-white border border-slate-300 text-slate-700 text-xs rounded-xl file:mr-3 file:py-2 file:px-3 file:rounded-l-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100 cursor-pointer">
+                        </div>
+                    </div>
+                    <div>
+                        <input type="text" id="file-desc" placeholder="Keterangan singkat dokumen (opsional)..." class="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-sky-500 focus:border-sky-500 px-3.5 py-2">
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info text-sky-600 mr-1"></i>Maksimal ukuran file 700 KB agar sinkronisasi cepat.</span>
+                        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition-colors cursor-pointer shrink-0">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> Simpan & Publikasikan
+                        </button>
+                    </div>
+                </form>
+
+                <div>
+                    <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Daftar Dokumen Publik Tersedia</h4>
+                    <div id="admin-files-list" class="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                        <!-- Diisi dinamis -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-4 mt-4 border-t border-slate-100">
+                <button type="button" onclick="closeModal('modal-info-manager')" class="px-5 py-2 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+                    Selesai & Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. Modal Tambah / Edit Data Warga (Admin Only) -->
+    <div id="modal-resident" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 my-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
+                        <i class="fa-solid fa-user-plus"></i>
+                    </div>
+                    <h3 id="res-modal-title" class="text-lg font-bold text-slate-800">Tambah Data Warga RT</h3>
+                </div>
+                <button onclick="closeModal('modal-resident')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitResident(event)" class="mt-4 space-y-4">
+                <input type="hidden" id="res-id">
+
+                <!-- Nama Warga -->
+                <div>
+                    <label for="res-name" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Nama Warga / Kepala Keluarga</label>
+                    <input type="text" id="res-name" required placeholder="Contoh: Bpk. Hendra Wijaya" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-teal-500 focus:border-teal-500 px-3.5 py-2.5">
+                </div>
+
+                <!-- Nama Blok & Nomor Rumah -->
+                <div>
+                    <label for="res-block-house" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Nama Blok & Nomor Rumah</label>
+                    <input type="text" id="res-block-house" required placeholder="Contoh: Blok A / No. 05" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-teal-500 focus:border-teal-500 px-3.5 py-2.5">
+                    <p class="text-[11px] text-slate-400 mt-1">Gunakan format konsisten agar pengelompokan blok rapi, misal: <em>Blok A / No. 05</em> atau <em>Blok Melati / No. 12</em>.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Nomor HP -->
+                    <div>
+                        <label for="res-phone" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Nomor HP / WhatsApp</label>
+                        <input type="tel" id="res-phone" required placeholder="Contoh: 0812-3456-7890" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-teal-500 focus:border-teal-500 px-3.5 py-2.5">
+                    </div>
+
+                    <!-- Tahun Update -->
+                    <div>
+                        <label for="res-update-year" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Tahun Update Data</label>
+                        <input type="number" id="res-update-year" min="2000" max="2099" required placeholder="2026" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl focus:ring-teal-500 focus:border-teal-500 px-3.5 py-2.5">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modal-resident')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition-colors cursor-pointer">
+                        <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan Data Warga
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 7. Modal Konfirmasi Hapus Data Warga -->
+    <div id="modal-delete-resident" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3 text-xl">
+                <i class="fa-solid fa-user-xmark"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800">Hapus Data Warga Ini?</h3>
+            <p id="delete-res-preview" class="text-xs sm:text-sm text-slate-500 mt-1.5">
+                Data warga yang dihapus akan dihilangkan dari direktori warga RT.
+            </p>
+            <input type="hidden" id="delete-res-id">
+            <div class="flex items-center justify-center gap-3 mt-5">
+                <button onclick="closeModal('modal-delete-resident')" class="flex-1 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
+                    Batal
+                </button>
+                <button onclick="confirmDeleteResident()" class="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition-colors cursor-pointer">
+                    Ya, Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= APPLICATION LOGIC & STORAGE ================= -->
+    <script type="module">
+        // Import Firebase SDK jika lingkungan mendukung konfigurasi Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Daftar Kategori Baku Sesuai Kebutuhan RT
+        const CATEGORIES = {
+            PEMASUKAN: [
+                "Iuran Wajib Warga (Bulanan)",
+                "Iuran Keamanan / Siskamling",
+                "Iuran Kebersihan / Sampah",
+                "Sumbangan Sukarela / Donatur",
+                "Dana Bantuan Pemerintah / Kelurahan",
+                "Lain-lain (Pemasukan)"
+            ],
+            PENGELUARAN: [
+                "Honor Petugas Kebersihan / Sampah",
+                "Honor Petugas Keamanan / Hansip",
+                "Perbaikan Infrastruktur / Jalan / Lampu Jalan",
+                "Kegiatan Warga (17 Agustusan, Kerja Bakti, Pengajian)",
+                "Santunan Warga (Sakit / Duka)",
+                "Operasional Sekretariat RT (ATK, Konsumsi Rapat)",
+                "Lain-lain (Pengeluaran)"
+            ]
+        };
+
+        // Data Awal (Dummy Data 3 Bulan Terakhir yang Realistis)
+        function generateDefaultTransactions() {
+            const now = new Date();
+            const getPastDate = (monthsAgo, day) => {
+                const d = new Date(now.getFullYear(), now.getMonth() - monthsAgo, day);
+                const yyyy = d.getFullYear();
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                return `${yyyy}-${mm}-${dd}`;
+            };
+
+            return [
+                // 2 Bulan Lalu
+                { id: 'tx-101', date: getPastDate(2, 5), type: 'PEMASUKAN', category: 'Iuran Wajib Warga (Bulanan)', amount: 2250000, description: 'Iuran kas bulanan 45 KK (@ Rp 50.000)' },
+                { id: 'tx-102', date: getPastDate(2, 7), type: 'PEMASUKAN', category: 'Iuran Kebersihan / Sampah', amount: 1125000, description: 'Iuran sampah 45 KK (@ Rp 25.000)' },
+                { id: 'tx-103', date: getPastDate(2, 10), type: 'PEMASUKAN', category: 'Iuran Keamanan / Siskamling', amount: 900000, description: 'Iuran keamanan lingkungan 45 KK (@ Rp 20.000)' },
+                { id: 'tx-104', date: getPastDate(2, 15), type: 'PENGELUARAN', category: 'Kegiatan Warga (17 Agustusan, Kerja Bakti, Pengajian)', amount: 450000, description: 'Konsumsi kerja bakti pembersihan saluran air & gorong-gorong' },
+                { id: 'tx-105', date: getPastDate(2, 25), type: 'PENGELUARAN', category: 'Honor Petugas Kebersihan / Sampah', amount: 950000, description: 'Honor bulanan petugas angkut sampah lingkungan RT' },
+                { id: 'tx-106', date: getPastDate(2, 26), type: 'PENGELUARAN', category: 'Honor Petugas Keamanan / Hansip', amount: 850000, description: 'Honor petugas jaga malam / ronda lingkungan' },
+
+                // 1 Bulan Lalu
+                { id: 'tx-201', date: getPastDate(1, 4), type: 'PEMASUKAN', category: 'Iuran Wajib Warga (Bulanan)', amount: 2350000, description: 'Iuran kas bulanan 47 KK (@ Rp 50.000)' },
+                { id: 'tx-202', date: getPastDate(1, 6), type: 'PEMASUKAN', category: 'Iuran Kebersihan / Sampah', amount: 1175000, description: 'Iuran sampah 47 KK (@ Rp 25.000)' },
+                { id: 'tx-203', date: getPastDate(1, 8), type: 'PEMASUKAN', category: 'Sumbangan Sukarela / Donatur', amount: 1500000, description: 'Donasi perbaikan pos ronda dari Bpk. Hendra Wijaya (Blok C)' },
+                { id: 'tx-204', date: getPastDate(1, 14), type: 'PENGELUARAN', category: 'Perbaikan Infrastruktur / Jalan / Lampu Jalan', amount: 1250000, description: 'Pembelian 4 unit lampu jalan LED PJU & kabel instalasi gang' },
+                { id: 'tx-205', date: getPastDate(1, 19), type: 'PENGELUARAN', category: 'Santunan Warga (Sakit / Duka)', amount: 500000, description: 'Santunan rawat inap keluarga Ibu Ratna (Blok B-12)' },
+                { id: 'tx-206', date: getPastDate(1, 25), type: 'PENGELUARAN', category: 'Honor Petugas Kebersihan / Sampah', amount: 950000, description: 'Honor bulanan petugas angkut sampah lingkungan RT' },
+                { id: 'tx-207', date: getPastDate(1, 26), type: 'PENGELUARAN', category: 'Honor Petugas Keamanan / Hansip', amount: 850000, description: 'Honor petugas jaga malam / ronda lingkungan' },
+
+                // Bulan Ini
+                { id: 'tx-301', date: getPastDate(0, 3), type: 'PEMASUKAN', category: 'Iuran Wajib Warga (Bulanan)', amount: 2400000, description: 'Iuran kas bulanan 48 KK (@ Rp 50.000)' },
+                { id: 'tx-302', date: getPastDate(0, 5), type: 'PEMASUKAN', category: 'Iuran Kebersihan / Sampah', amount: 1200000, description: 'Iuran sampah 48 KK (@ Rp 25.000)' },
+                { id: 'tx-303', date: getPastDate(0, 6), type: 'PEMASUKAN', category: 'Iuran Keamanan / Siskamling', amount: 960000, description: 'Iuran keamanan 48 KK (@ Rp 20.000)' },
+                { id: 'tx-304', date: getPastDate(0, 10), type: 'PEMASUKAN', category: 'Dana Bantuan Pemerintah / Kelurahan', amount: 2000000, description: 'Dana stimulan operasional & kebersihan lingkungan dari Kelurahan' },
+                { id: 'tx-305', date: getPastDate(0, 12), type: 'PENGELUARAN', category: 'Operasional Sekretariat RT (ATK, Konsumsi Rapat)', amount: 320000, description: 'Cetak buku kas, stempel baru RT, dan konsumsi rapat pengurus' },
+                { id: 'tx-306', date: getPastDate(0, 15), type: 'PENGELUARAN', category: 'Kegiatan Warga (17 Agustusan, Kerja Bakti, Pengajian)', amount: 650000, description: 'Konsumsi & perlengkapan pengajian rutin bulanan warga' }
+            ];
+        }
+
+        // Data Awal Daftar Warga (8 Data Realistis di Berbagai Blok)
+        function generateDefaultResidents() {
+            return [
+                { id: 'res-101', name: 'Bpk. H. Ahmad Fauzi', blockHouse: 'Blok A / No. 01', phone: '0812-8890-1122', updateYear: 2026 },
+                { id: 'res-102', name: 'Bpk. Budi Santoso, S.Kom.', blockHouse: 'Blok A / No. 05', phone: '0813-4567-8910', updateYear: 2026 },
+                { id: 'res-103', name: 'Ibu Siti Aminah, S.E.', blockHouse: 'Blok A / No. 10', phone: '0857-1122-3344', updateYear: 2026 },
+                { id: 'res-104', name: 'Bpk. Dedi Kurniawan', blockHouse: 'Blok B / No. 03', phone: '0821-9988-7766', updateYear: 2026 },
+                { id: 'res-105', name: 'Ibu Ratna Sari Dewi', blockHouse: 'Blok B / No. 12', phone: '0878-5544-3322', updateYear: 2025 },
+                { id: 'res-106', name: 'Bpk. Hendra Wijaya', blockHouse: 'Blok C / No. 02', phone: '0811-2233-4455', updateYear: 2026 },
+                { id: 'res-107', name: 'Bpk. Rahmat Hidayat', blockHouse: 'Blok C / No. 08', phone: '0852-6677-8899', updateYear: 2025 },
+                { id: 'res-108', name: 'Bpk. Irwan Setiawan', blockHouse: 'Blok D / No. 04', phone: '0819-3344-5566', updateYear: 2026 }
+            ];
+        }
+
+        function generateDefaultAnnouncements() {
+            const today = new Date().toISOString().split('T')[0];
+            return [
+                {
+                    id: 'ann-1',
+                    title: 'Jadwal Pembayaran Iuran Kas & Kebersihan Bulanan',
+                    priority: 'INFO',
+                    date: today,
+                    content: 'Dihimbau kepada seluruh warga RT 004 / RW 002 untuk melakukan pembayaran iuran kas, sampah, dan keamanan maksimal tanggal 10 setiap bulannya melalui Bendahara RT atau transfer rekening kas RT.'
+                },
+                {
+                    id: 'ann-2',
+                    title: 'Kerja Bakti Pembersihan Saluran Air Lingkungan',
+                    priority: 'KEGIATAN',
+                    date: today,
+                    content: 'Mengundang seluruh bapak-bapak dan pemuda RT 004 untuk hadir pada kegiatan kerja bakti pembersihan selokan utama hari Minggu pukul 07.00 WIB. Titik kumpul di Pos Ronda Utama.'
+                }
+            ];
+        }
+
+        function generateDefaultFiles() {
+            const today = new Date().toISOString().split('T')[0];
+            const sampleText = `TATA TERTIB & KESEPAKATAN WARGA RT 004 / RW 002\nKelurahan Margasari, Kec. Kramatwatu\n\n1. Iuran Wajib Kas RT: Rp 50.000 / KK / Bulan\n2. Iuran Kebersihan / Sampah: Rp 25.000 / KK / Bulan\n3. Iuran Keamanan / Siskamling: Rp 20.000 / KK / Bulan\n4. Tamu menginap lebih dari 1x24 jam wajib melapor kepada Ketua RT.\n5. Menjaga ketertiban, kebersihan saluran air, dan kerukunan antar tetangga.\n\nDisahkan oleh Pengurus RT 004 / RW 002.`;
+            const dataUrl = 'data:text/plain;charset=utf-8,' + encodeURIComponent(sampleText);
+
+            return [
+                {
+                    id: 'file-1',
+                    title: 'Tata Tertib & Rincian Iuran Warga RT 004',
+                    description: 'Dokumen kesepakatan besaran iuran bulanan dan tata tertib lingkungan.',
+                    fileName: 'Tata_Tertib_Warga_RT004.txt',
+                    fileSize: '1 KB',
+                    mimeType: 'text/plain',
+                    dataUrl: dataUrl,
+                    date: today
+                }
+            ];
+        }
+
+        const DEFAULT_SETTINGS = {
+            rtName: "KAS RT 004 / RW 002",
+            rtLocation: "Kelurahan Margasari, Kec. Kramatwatu • Transparansi Keuangan Warga",
+            ketuaName: "Bpk. H. Ahmad Fauzi",
+            sekretarisName: "Bpk. Budi Santoso, S.Kom.",
+            bendaharaName: "Ibu Siti Aminah, S.E.",
+            adminPin: "123456",
+            logoDataUrl: ""
+        };
+
+        // State Aplikasi
+        let state = {
+            isAdmin: false,
+            transactions: [],
+            residents: [],
+            announcements: [],
+            publicFiles: [],
+            settings: { ...DEFAULT_SETTINGS },
+            tempLogoDataUrl: "",
+            useFirestore: false,
+            db: null,
+            appId: 'default-kas-rt',
+            userId: null
+        };
+
+        // Instance Chart.js
+        let barChartInstance = null;
+        let incomeChartInstance = null;
+        let expenseChartInstance = null;
+
+        // Kunci Penyimpanan Lokal (Fallback)
+        const LS_TX_KEY = 'kas_rt_transactions_v1';
+        const LS_RES_KEY = 'kas_rt_residents_v1';
+        const LS_SET_KEY = 'kas_rt_settings_v1';
+        const LS_ANN_KEY = 'kas_rt_announcements_v1';
+        const LS_FILE_KEY = 'kas_rt_files_v1';
+
+        // Inisialisasi Aplikasi
+        async function initApp() {
+            document.getElementById('footer-year').textContent = new Date().getFullYear();
+
+            // Cek apakah konfigurasi Firebase tersedia di environment
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                try {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+                    state.db = getFirestore(app);
+                    state.appId = typeof __app_id !== 'undefined' ? __app_id : 'default-kas-rt';
+
+                    // Autentikasi wajib sebelum query Firestore
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    state.userId = auth.currentUser?.uid || 'anonymous';
+                    state.useFirestore = true;
+                    document.getElementById('storage-status').innerHTML = '<span class="text-emerald-600 font-semibold"><i class="fa-solid fa-cloud-check mr-1"></i>Cloud Real-Time Aktif</span>';
+
+                    await setupFirestoreListeners();
+                    return;
+                } catch (err) {
+                    console.warn("Firebase tidak tersedia atau gagal inisialisasi, beralih ke penyimpanan lokal:", err);
+                }
+            }
+
+            // Fallback ke LocalStorage
+            state.useFirestore = false;
+            document.getElementById('storage-status').innerHTML = '<span class="text-sky-600 font-semibold"><i class="fa-solid fa-hard-drive mr-1"></i>Penyimpanan Lokal Aktif</span>';
+            loadFromLocalStorage();
+            refreshUI();
+        }
+
+        // Setup Listener Firestore (Jika Cloud Aktif)
+        async function setupFirestoreListeners() {
+            const settingsRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_config', 'main');
+            const txColRef = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_transactions');
+            const resColRef = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_residents');
+            const annColRef = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_announcements');
+            const filesColRef = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_files');
+
+            // Cek apakah data awal sudah ada di Firestore
+            const snapSettings = await getDoc(settingsRef);
+            if (!snapSettings.exists()) {
+                await setDoc(settingsRef, DEFAULT_SETTINGS);
+                const defaults = generateDefaultTransactions();
+                for (const tx of defaults) {
+                    await setDoc(doc(txColRef, tx.id), tx);
+                }
+                for (const res of generateDefaultResidents()) {
+                    await setDoc(doc(resColRef, res.id), res);
+                }
+                for (const ann of generateDefaultAnnouncements()) {
+                    await setDoc(doc(annColRef, ann.id), ann);
+                }
+                for (const f of generateDefaultFiles()) {
+                    await setDoc(doc(filesColRef, f.id), f);
+                }
+            }
+
+            // Listen Perubahan Pengaturan RT
+            onSnapshot(settingsRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    state.settings = { ...DEFAULT_SETTINGS, ...docSnap.data() };
+                    renderHeaderAndInfo();
+                }
+            }, (error) => console.error("Error snapshot settings:", error));
+
+            // Listen Perubahan Transaksi Kas RT
+            onSnapshot(txColRef, (querySnapshot) => {
+                const list = [];
+                querySnapshot.forEach((docItem) => {
+                    list.push(docItem.data());
+                });
+                state.transactions = list;
+                refreshUI();
+            }, (error) => console.error("Error snapshot transactions:", error));
+
+            // Listen Perubahan Daftar Warga RT
+            onSnapshot(resColRef, (querySnapshot) => {
+                const list = [];
+                querySnapshot.forEach((docItem) => {
+                    list.push(docItem.data());
+                });
+                state.residents = list;
+                populateResidentFilters();
+                applyResidentFilters();
+            }, (error) => console.error("Error snapshot residents:", error));
+
+            // Listen Perubahan Pengumuman
+            onSnapshot(annColRef, (querySnapshot) => {
+                const list = [];
+                querySnapshot.forEach((docItem) => {
+                    list.push(docItem.data());
+                });
+                state.announcements = list;
+                renderPublicInfo();
+            }, (error) => console.error("Error snapshot announcements:", error));
+
+            // Listen Perubahan Dokumen Publik
+            onSnapshot(filesColRef, (querySnapshot) => {
+                const list = [];
+                querySnapshot.forEach((docItem) => {
+                    list.push(docItem.data());
+                });
+                state.publicFiles = list;
+                renderPublicInfo();
+            }, (error) => console.error("Error snapshot files:", error));
+        }
+
+        // Load Data dari LocalStorage
+        function loadFromLocalStorage() {
+            try {
+                const savedSet = localStorage.getItem(LS_SET_KEY);
+                if (savedSet) {
+                    state.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(savedSet) };
+                } else {
+                    state.settings = { ...DEFAULT_SETTINGS };
+                    localStorage.setItem(LS_SET_KEY, JSON.stringify(state.settings));
+                }
+
+                const savedTx = localStorage.getItem(LS_TX_KEY);
+                if (savedTx) {
+                    state.transactions = JSON.parse(savedTx);
+                } else {
+                    state.transactions = generateDefaultTransactions();
+                    localStorage.setItem(LS_TX_KEY, JSON.stringify(state.transactions));
+                }
+
+                const savedRes = localStorage.getItem(LS_RES_KEY);
+                if (savedRes) {
+                    state.residents = JSON.parse(savedRes);
+                } else {
+                    state.residents = generateDefaultResidents();
+                    localStorage.setItem(LS_RES_KEY, JSON.stringify(state.residents));
+                }
+
+                const savedAnn = localStorage.getItem(LS_ANN_KEY);
+                if (savedAnn) {
+                    state.announcements = JSON.parse(savedAnn);
+                } else {
+                    state.announcements = generateDefaultAnnouncements();
+                    localStorage.setItem(LS_ANN_KEY, JSON.stringify(state.announcements));
+                }
+
+                const savedFiles = localStorage.getItem(LS_FILE_KEY);
+                if (savedFiles) {
+                    state.publicFiles = JSON.parse(savedFiles);
+                } else {
+                    state.publicFiles = generateDefaultFiles();
+                    localStorage.setItem(LS_FILE_KEY, JSON.stringify(state.publicFiles));
+                }
+            } catch (e) {
+                console.error("Gagal memuat localStorage:", e);
+                state.transactions = generateDefaultTransactions();
+                state.residents = generateDefaultResidents();
+                state.announcements = generateDefaultAnnouncements();
+                state.publicFiles = generateDefaultFiles();
+            }
+        }
+
+        function saveToLocalStorage() {
+            if (!state.useFirestore) {
+                try {
+                    localStorage.setItem(LS_TX_KEY, JSON.stringify(state.transactions));
+                    localStorage.setItem(LS_RES_KEY, JSON.stringify(state.residents));
+                    localStorage.setItem(LS_SET_KEY, JSON.stringify(state.settings));
+                    localStorage.setItem(LS_ANN_KEY, JSON.stringify(state.announcements));
+                    localStorage.setItem(LS_FILE_KEY, JSON.stringify(state.publicFiles));
+                } catch (err) {
+                    console.error("Penyimpanan lokal penuh:", err);
+                    showToast('Kapasitas penyimpanan browser penuh. Hapus file lama yang berukuran besar.', 'error');
+                }
+            }
+        }
+
+        // ================= RENDERING & UI UPDATES =================
+
+        function refreshUI() {
+            renderHeaderAndInfo();
+            renderPublicInfo();
+            populatePeriodFilter();
+            updateCategoryFilterOptions();
+            applyFilters();
+            populateResidentFilters();
+            applyResidentFilters();
+        }
+
+        function renderHeaderAndInfo() {
+            document.getElementById('header-rt-name').textContent = state.settings.rtName;
+            document.getElementById('header-rt-location').textContent = state.settings.rtLocation;
+            document.getElementById('info-ketua').textContent = state.settings.ketuaName;
+            document.getElementById('info-sekretaris').textContent = state.settings.sekretarisName || DEFAULT_SETTINGS.sekretarisName;
+            document.getElementById('info-bendahara').textContent = state.settings.bendaharaName;
+            document.getElementById('print-ketua').textContent = state.settings.ketuaName;
+            document.getElementById('print-sekretaris').textContent = state.settings.sekretarisName || DEFAULT_SETTINGS.sekretarisName;
+            document.getElementById('print-bendahara').textContent = state.settings.bendaharaName;
+
+            // Render Logo RT jika tersedia
+            const logoContainer = document.getElementById('header-logo-container');
+            const logoImg = document.getElementById('header-logo-img');
+            const defaultIcon = document.getElementById('header-default-icon');
+            if (state.settings.logoDataUrl) {
+                logoImg.src = state.settings.logoDataUrl;
+                logoImg.classList.remove('hidden');
+                defaultIcon.classList.add('hidden');
+                logoContainer.classList.remove('p-3', 'bg-white/15');
+                logoContainer.classList.add('p-1', 'bg-white');
+            } else {
+                logoImg.src = '';
+                logoImg.classList.add('hidden');
+                defaultIcon.classList.remove('hidden');
+                logoContainer.classList.add('p-3', 'bg-white/15');
+                logoContainer.classList.remove('p-1', 'bg-white');
+            }
+
+            // Update Tampilan Mode Warga vs Mode Pengurus RT
+            const modeBadge = document.getElementById('mode-badge');
+            const btnAddTx = document.getElementById('btn-add-tx');
+            const btnAddResHeader = document.getElementById('btn-add-resident-header');
+            const btnAddResSection = document.getElementById('btn-add-resident-section');
+            const btnManageInfo = document.getElementById('btn-manage-info');
+            const btnSettings = document.getElementById('btn-settings-rt');
+            const btnAuth = document.getElementById('btn-auth-toggle');
+            const thActions = document.getElementById('th-actions');
+            const thResActions = document.getElementById('th-resident-actions');
+            const btnQuickAnn = document.getElementById('btn-quick-add-announcement');
+            const btnQuickFile = document.getElementById('btn-quick-add-file');
+
+            if (state.isAdmin) {
+                modeBadge.className = "inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-slate-900 shadow-xs";
+                modeBadge.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Mode Pengurus RT (Akses Edit Aktif)';
+
+                btnAddTx.classList.remove('hidden');
+                btnAddTx.classList.add('inline-flex');
+                btnAddResHeader.classList.remove('hidden');
+                btnAddResHeader.classList.add('inline-flex');
+                btnAddResSection.classList.remove('hidden');
+                btnAddResSection.classList.add('inline-flex');
+                btnManageInfo.classList.remove('hidden');
+                btnManageInfo.classList.add('inline-flex');
+                btnSettings.classList.remove('hidden');
+                btnSettings.classList.add('inline-flex');
+
+                btnQuickAnn.classList.remove('hidden');
+                btnQuickFile.classList.remove('hidden');
+
+                btnAuth.className = "inline-flex items-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold px-4 py-2 rounded-xl shadow-sm transition-all text-sm cursor-pointer";
+                btnAuth.innerHTML = '<i class="fa-solid fa-right-from-bracket"></i><span>Keluar Mode Edit</span>';
+
+                thActions.classList.remove('hidden');
+                thResActions.classList.remove('hidden');
+            } else {
+                modeBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-100 border border-sky-300/30";
+                modeBadge.innerHTML = '<i class="fa-solid fa-eye"></i> Mode Lihat Warga (Read-Only)';
+
+                btnAddTx.classList.add('hidden');
+                btnAddTx.classList.remove('inline-flex');
+                btnAddResHeader.classList.add('hidden');
+                btnAddResHeader.classList.remove('inline-flex');
+                btnAddResSection.classList.add('hidden');
+                btnAddResSection.classList.remove('inline-flex');
+                btnManageInfo.classList.add('hidden');
+                btnManageInfo.classList.remove('inline-flex');
+                btnSettings.classList.add('hidden');
+                btnSettings.classList.remove('inline-flex');
+
+                btnQuickAnn.classList.add('hidden');
+                btnQuickFile.classList.add('hidden');
+
+                btnAuth.className = "inline-flex items-center gap-2 bg-white text-emerald-800 hover:bg-emerald-50 font-semibold px-4 py-2 rounded-xl shadow-sm transition-all text-sm cursor-pointer";
+                btnAuth.innerHTML = '<i class="fa-solid fa-lock"></i><span>Login Pengurus RT</span>';
+
+                thActions.classList.add('hidden');
+                thResActions.classList.add('hidden');
+            }
+        }
+
+        // ================= LOGIKA & RENDER DAFTAR WARGA RT =================
+
+        function extractBlockName(blockHouseStr) {
+            if (!blockHouseStr) return '';
+            // Ambil bagian sebelum '/' atau '-' atau ',' misal "Blok A / No. 05" -> "Blok A"
+            const parts = blockHouseStr.split(/[\/,\-]/);
+            return parts[0].trim();
+        }
+
+        function populateResidentFilters() {
+            const blokSelect = document.getElementById('resident-filter-blok');
+            const yearSelect = document.getElementById('resident-filter-year');
+            const prevBlok = blokSelect.value;
+            const prevYear = yearSelect.value;
+
+            const blokSet = new Set();
+            const yearSet = new Set();
+
+            state.residents.forEach(res => {
+                const blk = extractBlockName(res.blockHouse);
+                if (blk) blokSet.add(blk);
+                if (res.updateYear) yearSet.add(String(res.updateYear));
+            });
+
+            // Isi Filter Blok
+            blokSelect.innerHTML = '<option value="ALL">Semua Blok</option>';
+            Array.from(blokSet).sort().forEach(blk => {
+                const opt = document.createElement('option');
+                opt.value = blk;
+                opt.textContent = blk;
+                blokSelect.appendChild(opt);
+            });
+            if (Array.from(blokSelect.options).some(o => o.value === prevBlok)) {
+                blokSelect.value = prevBlok;
+            }
+
+            // Isi Filter Tahun Update
+            yearSelect.innerHTML = '<option value="ALL">Semua Tahun Update</option>';
+            Array.from(yearSet).sort((a, b) => Number(b) - Number(a)).forEach(yr => {
+                const opt = document.createElement('option');
+                opt.value = yr;
+                opt.textContent = `Tahun Update: ${yr}`;
+                yearSelect.appendChild(opt);
+            });
+            if (Array.from(yearSelect.options).some(o => o.value === prevYear)) {
+                yearSelect.value = prevYear;
+            }
+
+            // Update Badge Total Warga Terdaftar
+            const totalWarga = state.residents.length;
+            document.getElementById('resident-total-badge').innerHTML = `<i class="fa-solid fa-house-user text-[11px]"></i> ${totalWarga} Warga / KK Terdaftar`;
+            document.getElementById('nav-resident-badge').textContent = `${totalWarga} KK`;
+        }
+
+        window.applyResidentFilters = function() {
+            const search = document.getElementById('resident-filter-search').value.toLowerCase().trim();
+            const blokFilter = document.getElementById('resident-filter-blok').value;
+            const yearFilter = document.getElementById('resident-filter-year').value;
+
+            const filtered = state.residents.filter(res => {
+                if (blokFilter !== 'ALL') {
+                    const blk = extractBlockName(res.blockHouse);
+                    if (blk !== blokFilter) return false;
+                }
+                if (yearFilter !== 'ALL' && String(res.updateYear) !== yearFilter) {
+                    return false;
+                }
+                if (search) {
+                    const matchName = (res.name || '').toLowerCase().includes(search);
+                    const matchBlock = (res.blockHouse || '').toLowerCase().includes(search);
+                    const matchPhone = (res.phone || '').toLowerCase().includes(search);
+                    if (!matchName && !matchBlock && !matchPhone) return false;
+                }
+                return true;
+            });
+
+            // Urutkan berdasarkan Blok & Nomor Rumah secara natural (misal Blok A / No. 01 sebelum No. 05)
+            filtered.sort((a, b) => (a.blockHouse || '').localeCompare(b.blockHouse || '', 'id', { numeric: true, sensitivity: 'base' }));
+
+            renderResidentTable(filtered);
+        };
+
+        function renderResidentTable(list) {
+            const tbody = document.getElementById('resident-table-body');
+            const emptyState = document.getElementById('resident-empty-state');
+            const countInfo = document.getElementById('resident-count-info');
+
+            tbody.innerHTML = '';
+            countInfo.textContent = `Menampilkan ${list.length} dari ${state.residents.length} warga terdaftar`;
+
+            if (list.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            const currentYear = new Date().getFullYear();
+
+            list.forEach((res, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-teal-50/40 transition-colors';
+
+                // Format nomor WhatsApp (ubah awalan 0 menjadi 62 dan hapus karakter non-digit)
+                const cleanDigits = (res.phone || '').replace(/\D/g, '');
+                let waNumber = '';
+                if (cleanDigits.startsWith('0')) {
+                    waNumber = '62' + cleanDigits.substring(1);
+                } else if (cleanDigits.startsWith('62')) {
+                    waNumber = cleanDigits;
+                }
+
+                const isUpToDate = Number(res.updateYear) >= currentYear;
+                const yearBadgeClass = isUpToDate
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                    : 'bg-amber-50 text-amber-700 border-amber-200/80';
+
+                const adminActionsHtml = state.isAdmin
+                    ? `<td class="py-3.5 px-4 sm:px-6 text-center whitespace-nowrap no-print">
+                        <div class="inline-flex items-center gap-1.5">
+                            <button onclick="openEditResident('${res.id}')" class="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer" title="Edit Data Warga">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="openDeleteResidentModal('${res.id}')" class="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer" title="Hapus Data Warga">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                       </td>`
+                    : '';
+
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4 sm:px-6 text-center text-slate-400 font-semibold">
+                        ${idx + 1}
+                    </td>
+                    <td class="py-3.5 px-4 font-semibold text-slate-800">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-8 h-8 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center text-xs font-bold shrink-0">
+                                ${escapeHtml((res.name || 'W').replace(/^(Bpk\.|Ibu|H\.|Hj\.)\s*/i, '').charAt(0).toUpperCase())}
+                            </span>
+                            <span>${escapeHtml(res.name)}</span>
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200/70">
+                            <i class="fa-solid fa-house text-teal-600 text-[11px]"></i>
+                            ${escapeHtml(res.blockHouse)}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <div class="flex items-center gap-2">
+                            <span class="font-medium text-slate-700">${escapeHtml(res.phone)}</span>
+                            <div class="inline-flex items-center gap-1 no-print">
+                                <button onclick="copyPhoneNumber('${escapeHtml(res.phone)}')" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer" title="Salin Nomor HP">
+                                    <i class="fa-regular fa-copy text-xs"></i>
+                                </button>
+                                ${waNumber ? `
+                                <a href="https://wa.me/${waNumber}" target="_blank" rel="noopener noreferrer" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Hubungi via WhatsApp">
+                                    <i class="fa-brands fa-whatsapp text-sm"></i>
+                                </a>` : ''}
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4 sm:px-6 text-center whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${yearBadgeClass}">
+                            <i class="fa-regular fa-calendar-check text-[10px]"></i>
+                            ${escapeHtml(String(res.updateYear))}
+                        </span>
+                    </td>
+                    ${adminActionsHtml}
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        window.copyPhoneNumber = function(phone) {
+            const tempInput = document.createElement('input');
+            tempInput.value = phone;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Nomor HP "${phone}" berhasil disalin.`, 'success');
+            } catch (err) {
+                showToast('Gagal menyalin nomor HP.', 'error');
+            }
+            document.body.removeChild(tempInput);
+        };
+
+        // ================= CRUD DAFTAR WARGA (ADMIN ONLY) =================
+
+        window.openResidentModal = function() {
+            if (!state.isAdmin) return;
+            document.getElementById('res-id').value = '';
+            document.getElementById('res-modal-title').textContent = 'Tambah Data Warga RT';
+            document.getElementById('res-name').value = '';
+            document.getElementById('res-block-house').value = '';
+            document.getElementById('res-phone').value = '';
+            document.getElementById('res-update-year').value = new Date().getFullYear();
+
+            openModal('modal-resident');
+            setTimeout(() => document.getElementById('res-name').focus(), 100);
+        };
+
+        window.openEditResident = function(id) {
+            if (!state.isAdmin) return;
+            const res = state.residents.find(item => item.id === id);
+            if (!res) return;
+
+            document.getElementById('res-id').value = res.id;
+            document.getElementById('res-modal-title').textContent = 'Edit Data Warga RT';
+            document.getElementById('res-name').value = res.name;
+            document.getElementById('res-block-house').value = res.blockHouse;
+            document.getElementById('res-phone').value = res.phone;
+            document.getElementById('res-update-year').value = res.updateYear || new Date().getFullYear();
+
+            openModal('modal-resident');
+        };
+
+        window.submitResident = async function(e) {
+            e.preventDefault();
+            if (!state.isAdmin) return;
+
+            const idInput = document.getElementById('res-id').value;
+            const isEdit = Boolean(idInput);
+            const resData = {
+                id: isEdit ? idInput : 'res-' + Date.now(),
+                name: document.getElementById('res-name').value.trim(),
+                blockHouse: document.getElementById('res-block-house').value.trim(),
+                phone: document.getElementById('res-phone').value.trim(),
+                updateYear: Number(document.getElementById('res-update-year').value) || new Date().getFullYear()
+            };
+
+            closeModal('modal-resident');
+
+            if (state.useFirestore && state.db) {
+                try {
+                    const docRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_residents', resData.id);
+                    await setDoc(docRef, resData);
+                    showToast(isEdit ? 'Data warga berhasil diperbarui.' : 'Warga baru berhasil ditambahkan.', 'success');
+                } catch (err) {
+                    console.error("Gagal menyimpan warga ke Firestore:", err);
+                    showToast('Gagal menyimpan data warga ke server.', 'error');
+                }
+            } else {
+                if (isEdit) {
+                    const idx = state.residents.findIndex(r => r.id === resData.id);
+                    if (idx !== -1) state.residents[idx] = resData;
+                } else {
+                    state.residents.push(resData);
+                }
+                saveToLocalStorage();
+                populateResidentFilters();
+                applyResidentFilters();
+                showToast(isEdit ? 'Data warga berhasil diperbarui.' : 'Warga baru berhasil ditambahkan.', 'success');
+            }
+        };
+
+        window.openDeleteResidentModal = function(id) {
+            if (!state.isAdmin) return;
+            const res = state.residents.find(r => r.id === id);
+            if (!res) return;
+
+            document.getElementById('delete-res-id').value = id;
+            document.getElementById('delete-res-preview').innerHTML = `
+                Anda akan menghapus data warga <strong>${escapeHtml(res.name)}</strong><br>
+                <span class="text-slate-600 font-medium">${escapeHtml(res.blockHouse)} • ${escapeHtml(res.phone)}</span>
+            `;
+            openModal('modal-delete-resident');
+        };
+
+        window.confirmDeleteResident = async function() {
+            if (!state.isAdmin) return;
+            const id = document.getElementById('delete-res-id').value;
+            closeModal('modal-delete-resident');
+
+            if (state.useFirestore && state.db) {
+                try {
+                    const docRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_residents', id);
+                    await deleteDoc(docRef);
+                    showToast('Data warga telah dihapus.', 'success');
+                } catch (err) {
+                    console.error("Gagal hapus warga Firestore:", err);
+                    showToast('Gagal menghapus data warga.', 'error');
+                }
+            } else {
+                state.residents = state.residents.filter(r => r.id !== id);
+                saveToLocalStorage();
+                populateResidentFilters();
+                applyResidentFilters();
+                showToast('Data warga telah dihapus.', 'success');
+            }
+        };
+
+        window.exportResidentsToCSV = function() {
+            if (state.residents.length === 0) {
+                showToast('Belum ada data warga untuk diekspor.', 'error');
+                return;
+            }
+
+            const sorted = [...state.residents].sort((a, b) =>
+                (a.blockHouse || '').localeCompare(b.blockHouse || '', 'id', { numeric: true, sensitivity: 'base' })
+            );
+
+            const headers = ['No', 'Nama Warga', 'Nama Blok & Nomor Rumah', 'Nomor HP', 'Tahun Update'];
+            const rows = sorted.map((res, i) => [
+                i + 1,
+                `"${(res.name || '').replace(/"/g, '""')}"`,
+                `"${(res.blockHouse || '').replace(/"/g, '""')}"`,
+                `"${(res.phone || '').replace(/"/g, '""')}"`,
+                res.updateYear || ''
+            ]);
+
+            const csvContent = "data:text/csv;charset=utf-8,"
+                + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `Daftar_Warga_${state.settings.rtName.replace(/[^a-zA-Z0-9]/g, '_')}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast('File CSV Daftar Warga berhasil diunduh.', 'success');
+        };
+
+        // ================= RENDER PENGUMUMAN & PUSAT UNDUHAN PUBLIK =================
+
+        function renderPublicInfo() {
+            const annContainer = document.getElementById('public-announcements-list');
+            const filesContainer = document.getElementById('public-files-list');
+            const adminAnnList = document.getElementById('admin-announcements-list');
+            const adminFilesList = document.getElementById('admin-files-list');
+
+            // 1. Render Pengumuman Publik
+            const sortedAnn = [...state.announcements].sort((a, b) => new Date(b.date) - new Date(a.date));
+            if (sortedAnn.length === 0) {
+                annContainer.innerHTML = `
+                    <div class="text-center py-8 text-slate-400 text-xs">
+                        <i class="fa-regular fa-bell-slash text-2xl mb-2 block text-slate-300"></i>
+                        Belum ada pengumuman terbaru dari pengurus RT.
+                    </div>
+                `;
+            } else {
+                annContainer.innerHTML = sortedAnn.map(ann => {
+                    let badgeStyle = 'bg-sky-50 text-sky-700 border-sky-200';
+                    let badgeLabel = 'Info Umum';
+                    if (ann.priority === 'PENTING') {
+                        badgeStyle = 'bg-rose-50 text-rose-700 border-rose-200';
+                        badgeLabel = 'Penting';
+                    } else if (ann.priority === 'KEGIATAN') {
+                        badgeStyle = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                        badgeLabel = 'Agenda Warga';
+                    }
+                    return `
+                        <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 hover:border-slate-300 transition-colors">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${badgeStyle}">${badgeLabel}</span>
+                                <span class="text-[11px] text-slate-400 font-medium">${formatTanggalIndo(ann.date)}</span>
+                            </div>
+                            <h4 class="text-sm font-bold text-slate-800">${escapeHtml(ann.title)}</h4>
+                            <p class="text-xs text-slate-600 mt-1 leading-relaxed whitespace-pre-line">${escapeHtml(ann.content)}</p>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 2. Render Daftar Unduhan File Publik
+            const sortedFiles = [...state.publicFiles].sort((a, b) => new Date(b.date) - new Date(a.date));
+            if (sortedFiles.length === 0) {
+                filesContainer.innerHTML = `
+                    <div class="text-center py-8 text-slate-400 text-xs">
+                        <i class="fa-regular fa-folder-open text-2xl mb-2 block text-slate-300"></i>
+                        Belum ada dokumen publik yang diunggah.
+                    </div>
+                `;
+            } else {
+                filesContainer.innerHTML = sortedFiles.map(f => {
+                    const iconClass = getFileIconClass(f.fileName);
+                    return `
+                        <div class="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70 flex items-center justify-between gap-3 hover:bg-slate-100/70 transition-colors">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <div class="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 text-base">
+                                    <i class="${iconClass}"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h4 class="text-xs sm:text-sm font-bold text-slate-800 truncate" title="${escapeHtml(f.title)}">${escapeHtml(f.title)}</h4>
+                                    ${f.description ? `<p class="text-[11px] text-slate-500 truncate">${escapeHtml(f.description)}</p>` : ''}
+                                    <div class="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5">
+                                        <span>${escapeHtml(f.fileName)}</span>
+                                        <span>•</span>
+                                        <span>${escapeHtml(f.fileSize || '')}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="downloadPublicFile('${f.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0 shadow-2xs transition-colors cursor-pointer" title="Unduh Dokumen">
+                                <i class="fa-solid fa-download"></i>
+                                <span>Unduh</span>
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 3. Render List Pengelolaan di Modal Admin
+            if (adminAnnList) {
+                adminAnnList.innerHTML = sortedAnn.length === 0
+                    ? '<p class="text-xs text-slate-400 italic py-2">Belum ada pengumuman.</p>'
+                    : sortedAnn.map(ann => `
+                        <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(ann.title)}</p>
+                                <p class="text-[11px] text-slate-500 truncate">${escapeHtml(ann.content)}</p>
+                            </div>
+                            <button onclick="deleteAnnouncement('${ann.id}')" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg shrink-0 cursor-pointer" title="Hapus Pengumuman">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    `).join('');
+            }
+
+            if (adminFilesList) {
+                adminFilesList.innerHTML = sortedFiles.length === 0
+                    ? '<p class="text-xs text-slate-400 italic py-2">Belum ada file diunggah.</p>'
+                    : sortedFiles.map(f => `
+                        <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(f.title)}</p>
+                                <p class="text-[11px] text-slate-500 truncate">${escapeHtml(f.fileName)} (${escapeHtml(f.fileSize || '')})</p>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="downloadPublicFile('${f.id}')" class="p-1.5 text-sky-600 hover:bg-sky-50 rounded-lg cursor-pointer" title="Unduh">
+                                    <i class="fa-solid fa-download"></i>
+                                </button>
+                                <button onclick="deletePublicFile('${f.id}')" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer" title="Hapus File">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+            }
+        }
+
+        function getFileIconClass(fileName) {
+            const ext = (fileName || '').split('.').pop().toLowerCase();
+            if (ext === 'pdf') return 'fa-solid fa-file-pdf text-rose-600';
+            if (['doc', 'docx'].includes(ext)) return 'fa-solid fa-file-word text-blue-600';
+            if (['xls', 'xlsx', 'csv'].includes(ext)) return 'fa-solid fa-file-excel text-emerald-600';
+            if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) return 'fa-solid fa-file-image text-amber-600';
+            return 'fa-solid fa-file-lines text-slate-600';
+        }
+
+        // Populate Dropdown Bulan/Tahun dari Data yang Ada
+        function populatePeriodFilter() {
+            const select = document.getElementById('filter-period');
+            const currentVal = select.value;
+
+            const monthSet = new Set();
+            state.transactions.forEach(tx => {
+                if (tx.date && tx.date.length >= 7) {
+                    monthSet.add(tx.date.substring(0, 7)); // YYYY-MM
+                }
+            });
+
+            const sortedMonths = Array.from(monthSet).sort().reverse();
+            select.innerHTML = '<option value="ALL">Semua Periode (Keseluruhan)</option>';
+
+            sortedMonths.forEach(ym => {
+                const label = formatMonthYear(ym);
+                const opt = document.createElement('option');
+                opt.value = ym;
+                opt.textContent = `Periode: ${label}`;
+                select.appendChild(opt);
+            });
+
+            if (Array.from(select.options).some(o => o.value === currentVal)) {
+                select.value = currentVal;
+            }
+        }
+
+        // Update opsi kategori filter berdasarkan jenis transaksi
+        window.updateCategoryFilterOptions = function() {
+            const typeFilter = document.getElementById('filter-type').value;
+            const catSelect = document.getElementById('filter-category');
+            const prevVal = catSelect.value;
+
+            catSelect.innerHTML = '<option value="ALL">Semua Kategori</option>';
+
+            let list = [];
+            if (typeFilter === 'PEMASUKAN') {
+                list = CATEGORIES.PEMASUKAN;
+            } else if (typeFilter === 'PENGELUARAN') {
+                list = CATEGORIES.PENGELUARAN;
+            } else {
+                list = [...CATEGORIES.PEMASUKAN, ...CATEGORIES.PENGELUARAN];
+            }
+
+            list.forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat;
+                opt.textContent = cat;
+                catSelect.appendChild(opt);
+            });
+
+            if (Array.from(catSelect.options).some(o => o.value === prevVal)) {
+                catSelect.value = prevVal;
+            }
+        };
+
+        // Filter & Render Utama
+        window.applyFilters = function() {
+            const period = document.getElementById('filter-period').value;
+            const type = document.getElementById('filter-type').value;
+            const category = document.getElementById('filter-category').value;
+            const search = document.getElementById('filter-search').value.toLowerCase().trim();
+
+            // 1. Data terfilter berdasarkan periode saja (untuk Kartu Ringkasan & Diagram Donat periode tersebut)
+            const periodFiltered = state.transactions.filter(tx => {
+                if (period !== 'ALL' && !tx.date.startsWith(period)) return false;
+                return true;
+            });
+
+            // 2. Data terfilter lengkap (untuk Tabel Riwayat)
+            const fullFiltered = periodFiltered.filter(tx => {
+                if (type !== 'ALL' && tx.type !== type) return false;
+                if (category !== 'ALL' && tx.category !== category) return false;
+                if (search) {
+                    const matchDesc = tx.description.toLowerCase().includes(search);
+                    const matchCat = tx.category.toLowerCase().includes(search);
+                    if (!matchDesc && !matchCat) return false;
+                }
+                return true;
+            });
+
+            // Urutkan transaksi terbaru di atas
+            fullFiltered.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            updateSummaryCards(periodFiltered, period);
+            renderTransactionTable(fullFiltered);
+            updateCharts(periodFiltered);
+        };
+
+        // Update Kartu Ringkasan Keuangan
+        function updateSummaryCards(txList, period) {
+            let totalIn = 0;
+            let countIn = 0;
+            let totalOut = 0;
+            let countOut = 0;
+
+            txList.forEach(tx => {
+                const amt = Number(tx.amount) || 0;
+                if (tx.type === 'PEMASUKAN') {
+                    totalIn += amt;
+                    countIn++;
+                } else {
+                    totalOut += amt;
+                    countOut++;
+                }
+            });
+
+            // Saldo akhir selalu dihitung dari keseluruhan kas jika ALL, atau selisih periode jika difilter
+            let totalAllIn = 0;
+            let totalAllOut = 0;
+            state.transactions.forEach(tx => {
+                if (tx.type === 'PEMASUKAN') totalAllIn += Number(tx.amount) || 0;
+                else totalAllOut += Number(tx.amount) || 0;
+            });
+            const saldoKeseluruhan = totalAllIn - totalAllOut;
+            const selisihPeriode = totalIn - totalOut;
+
+            document.getElementById('card-pemasukan').textContent = formatRupiah(totalIn);
+            document.getElementById('card-pemasukan-count').textContent = `${countIn} transaksi pemasukan tercatat`;
+
+            document.getElementById('card-pengeluaran').textContent = formatRupiah(totalOut);
+            document.getElementById('card-pengeluaran-count').textContent = `${countOut} transaksi pengeluaran tercatat`;
+
+            if (period === 'ALL') {
+                document.getElementById('card-saldo').textContent = formatRupiah(saldoKeseluruhan);
+                document.getElementById('card-saldo-subtitle').textContent = 'Total saldo bersih kas RT saat ini';
+            } else {
+                document.getElementById('card-saldo').textContent = formatRupiah(saldoKeseluruhan);
+                const sign = selisihPeriode >= 0 ? '+' : '';
+                document.getElementById('card-saldo-subtitle').textContent = `Surplus/Defisit ${formatMonthYear(period)}: ${sign}${formatRupiah(selisihPeriode)}`;
+            }
+        }
+
+        // Render Tabel Transaksi
+        function renderTransactionTable(list) {
+            const tbody = document.getElementById('transaction-table-body');
+            const emptyState = document.getElementById('table-empty-state');
+            const countInfo = document.getElementById('table-count-info');
+
+            tbody.innerHTML = '';
+            countInfo.textContent = `Menampilkan ${list.length} transaksi`;
+
+            if (list.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            list.forEach(tx => {
+                const isIncome = tx.type === 'PEMASUKAN';
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/90 transition-colors group';
+
+                const badgeHtml = isIncome
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                        <i class="fa-solid fa-arrow-down text-[10px]"></i> Pemasukan
+                       </span>`
+                    : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/70">
+                        <i class="fa-solid fa-arrow-up text-[10px]"></i> Pengeluaran
+                       </span>`;
+
+                const amountClass = isIncome ? 'text-emerald-600' : 'text-rose-600';
+                const amountPrefix = isIncome ? '+ ' : '- ';
+
+                const adminActionsHtml = state.isAdmin
+                    ? `<td class="py-3.5 px-4 sm:px-6 text-center whitespace-nowrap no-print">
+                        <div class="inline-flex items-center gap-1.5">
+                            <button onclick="openEditTransaction('${tx.id}')" class="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer" title="Edit Transaksi">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="openDeleteModal('${tx.id}')" class="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer" title="Hapus Transaksi">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                       </td>`
+                    : '';
+
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4 sm:px-6 whitespace-nowrap text-slate-600 font-medium">
+                        ${formatTanggalIndo(tx.date)}
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="flex flex-col items-start gap-1">
+                            ${badgeHtml}
+                            <span class="text-xs font-semibold text-slate-700">${escapeHtml(tx.category)}</span>
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-600 max-w-md">
+                        <p class="leading-snug">${escapeHtml(tx.description)}</p>
+                    </td>
+                    <td class="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap font-bold ${amountClass}">
+                        ${amountPrefix}${formatRupiah(tx.amount)}
+                    </td>
+                    ${adminActionsHtml}
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ================= DIAGRAM & VISUALISASI (CHART.JS) =================
+
+        function updateCharts(periodFilteredTx) {
+            renderMonthlyBarChart();
+            renderCategoryDoughnutCharts(periodFilteredTx);
+        }
+
+        // 1. Grafik Batang Perbandingan Bulanan (Selalu menampilkan tren semua bulan)
+        function renderMonthlyBarChart() {
+            const ctx = document.getElementById('monthlyBarChart').getContext('2d');
+            const monthlyMap = {};
+
+            state.transactions.forEach(tx => {
+                const ym = tx.date.substring(0, 7);
+                if (!monthlyMap[ym]) {
+                    monthlyMap[ym] = { in: 0, out: 0 };
+                }
+                if (tx.type === 'PEMASUKAN') monthlyMap[ym].in += Number(tx.amount) || 0;
+                else monthlyMap[ym].out += Number(tx.amount) || 0;
+            });
+
+            const sortedKeys = Object.keys(monthlyMap).sort();
+            const labels = sortedKeys.map(k => formatMonthYear(k, true));
+            const incomeData = sortedKeys.map(k => monthlyMap[k].in);
+            const expenseData = sortedKeys.map(k => monthlyMap[k].out);
+
+            if (barChartInstance) {
+                barChartInstance.destroy();
+            }
+
+            barChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Pemasukan',
+                            data: incomeData,
+                            backgroundColor: '#10b981',
+                            borderRadius: 6,
+                            barPercentage: 0.65
+                        },
+                        {
+                            label: 'Pengeluaran',
+                            data: expenseData,
+                            backgroundColor: '#f43f5e',
+                            borderRadius: 6,
+                            barPercentage: 0.65
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Inter', size: 12 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` ${context.dataset.label}: ${formatRupiah(context.raw)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                callback: function(value) {
+                                    if (value >= 1000000) return 'Rp ' + (value / 1000000).toFixed(1) + ' Jt';
+                                    if (value >= 1000) return 'Rp ' + (value / 1000).toFixed(0) + ' Rb';
+                                    return 'Rp ' + value;
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Inter', size: 11, weight: '600' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 2. Grafik Donat Proporsi Pemasukan & Pengeluaran
+        function renderCategoryDoughnutCharts(txList) {
+            const incomeMap = {};
+            const expenseMap = {};
+
+            txList.forEach(tx => {
+                const amt = Number(tx.amount) || 0;
+                // Persingkat nama kategori agar rapi di legenda
+                const shortCat = tx.category.split('(')[0].trim();
+                if (tx.type === 'PEMASUKAN') {
+                    incomeMap[shortCat] = (incomeMap[shortCat] || 0) + amt;
+                } else {
+                    expenseMap[shortCat] = (expenseMap[shortCat] || 0) + amt;
+                }
+            });
+
+            // Render Income Doughnut
+            const incCanvas = document.getElementById('incomeDoughnutChart');
+            const incEmpty = document.getElementById('income-empty-chart');
+            const incKeys = Object.keys(incomeMap);
+
+            if (incomeChartInstance) incomeChartInstance.destroy();
+
+            if (incKeys.length === 0) {
+                incCanvas.classList.add('hidden');
+                incEmpty.classList.remove('hidden');
+            } else {
+                incCanvas.classList.remove('hidden');
+                incEmpty.classList.add('hidden');
+                incomeChartInstance = new Chart(incCanvas.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: incKeys,
+                        datasets: [{
+                            data: incKeys.map(k => incomeMap[k]),
+                            backgroundColor: ['#059669', '#10b981', '#34d399', '#0284c7', '#38bdf8', '#818cf8'],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Inter', size: 10 }, padding: 10 }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                        const pct = ((ctx.raw / total) * 100).toFixed(1);
+                                        return ` ${formatRupiah(ctx.raw)} (${pct}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Render Expense Doughnut
+            const expCanvas = document.getElementById('expenseDoughnutChart');
+            const expEmpty = document.getElementById('expense-empty-chart');
+            const expKeys = Object.keys(expenseMap);
+
+            if (expenseChartInstance) expenseChartInstance.destroy();
+
+            if (expKeys.length === 0) {
+                expCanvas.classList.add('hidden');
+                expEmpty.classList.remove('hidden');
+            } else {
+                expCanvas.classList.remove('hidden');
+                expEmpty.classList.add('hidden');
+                expenseChartInstance = new Chart(expCanvas.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: expKeys,
+                        datasets: [{
+                            data: expKeys.map(k => expenseMap[k]),
+                            backgroundColor: ['#e11d48', '#f43f5e', '#fb7185', '#f59e0b', '#fbbf24', '#8b5cf6', '#64748b'],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Inter', size: 10 }, padding: 10 }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                        const pct = ((ctx.raw / total) * 100).toFixed(1);
+                                        return ` ${formatRupiah(ctx.raw)} (${pct}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // ================= AKSI AUTH & MODAL PENGURUS =================
+
+        window.handleAuthButtonClick = function() {
+            if (state.isAdmin) {
+                state.isAdmin = false;
+                refreshUI();
+                showToast('Anda keluar dari Mode Pengurus. Tampilan kembali ke Mode Warga (Read-Only).', 'info');
+            } else {
+                document.getElementById('input-pin').value = '';
+                document.getElementById('login-error-msg').classList.add('hidden');
+                openModal('modal-login');
+                setTimeout(() => document.getElementById('input-pin').focus(), 100);
+            }
+        };
+
+        window.submitLogin = function(e) {
+            e.preventDefault();
+            const enteredPin = document.getElementById('input-pin').value.trim();
+            if (enteredPin === state.settings.adminPin) {
+                state.isAdmin = true;
+                closeModal('modal-login');
+                refreshUI();
+                showToast('Login berhasil! Mode Pengurus RT (Akses Edit) aktif.', 'success');
+            } else {
+                document.getElementById('login-error-msg').classList.remove('hidden');
+                document.getElementById('input-pin').select();
+            }
+        };
+
+        // ================= CRUD TRANSAKSI (ADMIN ONLY) =================
+
+        window.populateTxCategories = function(selectedCat = null) {
+            const type = document.querySelector('input[name="tx-type"]:checked').value;
+            const catSelect = document.getElementById('tx-category');
+            catSelect.innerHTML = '';
+
+            CATEGORIES[type].forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat;
+                opt.textContent = cat;
+                catSelect.appendChild(opt);
+            });
+
+            if (selectedCat && CATEGORIES[type].includes(selectedCat)) {
+                catSelect.value = selectedCat;
+            }
+        };
+
+        window.openTransactionModal = function() {
+            if (!state.isAdmin) return;
+            document.getElementById('tx-id').value = '';
+            document.getElementById('tx-modal-title').textContent = 'Catat Transaksi Kas Baru';
+            document.querySelector('input[name="tx-type"][value="PEMASUKAN"]').checked = true;
+            populateTxCategories();
+
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('tx-date').value = today;
+            document.getElementById('tx-amount').value = '';
+            document.getElementById('tx-description').value = '';
+
+            openModal('modal-transaction');
+        };
+
+        window.openEditTransaction = function(id) {
+            if (!state.isAdmin) return;
+            const tx = state.transactions.find(item => item.id === id);
+            if (!tx) return;
+
+            document.getElementById('tx-id').value = tx.id;
+            document.getElementById('tx-modal-title').textContent = 'Edit Transaksi Kas RT';
+            document.querySelector(`input[name="tx-type"][value="${tx.type}"]`).checked = true;
+            populateTxCategories(tx.category);
+
+            document.getElementById('tx-date').value = tx.date;
+            document.getElementById('tx-amount').value = tx.amount;
+            document.getElementById('tx-description').value = tx.description;
+
+            openModal('modal-transaction');
+        };
+
+        window.submitTransaction = async function(e) {
+            e.preventDefault();
+            if (!state.isAdmin) return;
+
+            const idInput = document.getElementById('tx-id').value;
+            const isEdit = Boolean(idInput);
+            const txData = {
+                id: isEdit ? idInput : 'tx-' + Date.now(),
+                type: document.querySelector('input[name="tx-type"]:checked').value,
+                date: document.getElementById('tx-date').value,
+                amount: Number(document.getElementById('tx-amount').value),
+                category: document.getElementById('tx-category').value,
+                description: document.getElementById('tx-description').value.trim()
+            };
+
+            closeModal('modal-transaction');
+
+            if (state.useFirestore && state.db) {
+                try {
+                    const docRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_transactions', txData.id);
+                    await setDoc(docRef, txData);
+                    showToast(isEdit ? 'Transaksi berhasil diperbarui.' : 'Transaksi baru berhasil dicatat.', 'success');
+                } catch (err) {
+                    console.error("Gagal menyimpan ke Firestore:", err);
+                    showToast('Gagal menyimpan data ke server.', 'error');
+                }
+            } else {
+                if (isEdit) {
+                    const idx = state.transactions.findIndex(t => t.id === txData.id);
+                    if (idx !== -1) state.transactions[idx] = txData;
+                } else {
+                    state.transactions.push(txData);
+                }
+                saveToLocalStorage();
+                refreshUI();
+                showToast(isEdit ? 'Transaksi berhasil diperbarui.' : 'Transaksi baru berhasil dicatat.', 'success');
+            }
+        };
+
+        window.openDeleteModal = function(id) {
+            if (!state.isAdmin) return;
+            const tx = state.transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            document.getElementById('delete-tx-id').value = id;
+            document.getElementById('delete-tx-preview').innerHTML = `
+                Anda akan menghapus <strong>${tx.type}</strong> sebesar <strong>${formatRupiah(tx.amount)}</strong><br>
+                <span class="italic text-slate-400">"${escapeHtml(tx.description)}"</span>
+            `;
+            openModal('modal-delete');
+        };
+
+        window.confirmDeleteTransaction = async function() {
+            if (!state.isAdmin) return;
+            const id = document.getElementById('delete-tx-id').value;
+            closeModal('modal-delete');
+
+            if (state.useFirestore && state.db) {
+                try {
+                    const docRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_transactions', id);
+                    await deleteDoc(docRef);
+                    showToast('Transaksi telah dihapus.', 'success');
+                } catch (err) {
+                    console.error("Gagal hapus Firestore:", err);
+                    showToast('Gagal menghapus transaksi.', 'error');
+                }
+            } else {
+                state.transactions = state.transactions.filter(t => t.id !== id);
+                saveToLocalStorage();
+                refreshUI();
+                showToast('Transaksi telah dihapus.', 'success');
+            }
+        };
+
+        // ================= PENGELOLAAN PENGUMUMAN & FILE PUBLIK =================
+
+        window.openInfoManagerModal = function(defaultTab = 'announcements') {
+            if (!state.isAdmin) return;
+            switchInfoTab(defaultTab);
+            renderPublicInfo();
+            openModal('modal-info-manager');
+        };
+
+        window.switchInfoTab = function(tab) {
+            const btnAnn = document.getElementById('tab-btn-announcements');
+            const btnFiles = document.getElementById('tab-btn-files');
+            const panelAnn = document.getElementById('tab-panel-announcements');
+            const panelFiles = document.getElementById('tab-panel-files');
+
+            if (tab === 'announcements') {
+                btnAnn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white transition-colors cursor-pointer';
+                btnFiles.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer';
+                panelAnn.classList.remove('hidden');
+                panelFiles.classList.add('hidden');
+            } else {
+                btnFiles.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 text-white transition-colors cursor-pointer';
+                btnAnn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer';
+                panelFiles.classList.remove('hidden');
+                panelAnn.classList.add('hidden');
+            }
+        };
+
+        window.submitAnnouncement = async function(e) {
+            e.preventDefault();
+            if (!state.isAdmin) return;
+
+            const annData = {
+                id: 'ann-' + Date.now(),
+                title: document.getElementById('ann-title').value.trim(),
+                priority: document.getElementById('ann-priority').value,
+                content: document.getElementById('ann-content').value.trim(),
+                date: new Date().toISOString().split('T')[0]
+            };
+
+            document.getElementById('ann-title').value = '';
+            document.getElementById('ann-content').value = '';
+
+            if (state.useFirestore && state.db) {
+                try {
+                    const docRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_announcements', annData.id);
+                    await setDoc(docRef, annData);
+                    showToast('Pengumuman berhasil diterbitkan untuk warga.', 'success');
+                } catch (err) {
+                    console.error("Gagal simpan pengumuman:", err);
+                    showToast('Gagal menerbitkan pengumuman.', 'error');
+                }
+            } else {
+                state.announcements.unshift(annData);
+                saveToLocalStorage();
+                renderPublicInfo();
+                showToast('Pengumuman berhasil diterbitkan untuk warga.', 'success');
+            }
+        };
+
+        window.deleteAnnouncement = async function(id) {
+            if (!state.isAdmin) return;
+            if (state.useFirestore && state.db) {
+                try {
+                    await deleteDoc(doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_announcements', id));
+                    showToast('Pengumuman dihapus.', 'info');
+                } catch (err) {
+                    console.error(err);
+                }
+            } else {
+                state.announcements = state.announcements.filter(a => a.id !== id);
+                saveToLocalStorage();
+                renderPublicInfo();
+                showToast('Pengumuman dihapus.', 'info');
+            }
+        };
+
+        window.submitPublicFile = function(e) {
+            e.preventDefault();
+            if (!state.isAdmin) return;
+
+            const fileInput = document.getElementById('file-upload-input');
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            // Batasi ukuran file maks 700 KB (agar aman di Firestore doc 1MB & localStorage)
+            if (file.size > 700 * 1024) {
+                showToast('Ukuran file terlalu besar (maksimal 700 KB). Silakan kompres file terlebih dahulu.', 'error');
+                return;
+            }
+
+            const title = document.getElementById('file-title').value.trim();
+            const description = document.getElementById('file-desc').value.trim();
+            const sizeKB = Math.max(1, Math.round(file.size / 1024)) + ' KB';
+
+            const reader = new FileReader();
+            reader.onload = async function(ev) {
+                const fileData = {
+                    id: 'file-' + Date.now(),
+                    title: title,
+                    description: description,
+                    fileName: file.name,
+                    fileSize: sizeKB,
+                    mimeType: file.type || 'application/octet-stream',
+                    dataUrl: ev.target.result,
+                    date: new Date().toISOString().split('T')[0]
+                };
+
+                document.getElementById('file-title').value = '';
+                document.getElementById('file-desc').value = '';
+                fileInput.value = '';
+
+                if (state.useFirestore && state.db) {
+                    try {
+                        const docRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_files', fileData.id);
+                        await setDoc(docRef, fileData);
+                        showToast('Dokumen berhasil diunggah dan dapat diunduh warga.', 'success');
+                    } catch (err) {
+                        console.error("Gagal upload dokumen:", err);
+                        showToast('Gagal menyimpan dokumen ke server.', 'error');
+                    }
+                } else {
+                    state.publicFiles.unshift(fileData);
+                    saveToLocalStorage();
+                    renderPublicInfo();
+                    showToast('Dokumen berhasil diunggah dan dapat diunduh warga.', 'success');
+                }
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.deletePublicFile = async function(id) {
+            if (!state.isAdmin) return;
+            if (state.useFirestore && state.db) {
+                try {
+                    await deleteDoc(doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_files', id));
+                    showToast('Dokumen publik dihapus.', 'info');
+                } catch (err) {
+                    console.error(err);
+                }
+            } else {
+                state.publicFiles = state.publicFiles.filter(f => f.id !== id);
+                saveToLocalStorage();
+                renderPublicInfo();
+                showToast('Dokumen publik dihapus.', 'info');
+            }
+        };
+
+        window.downloadPublicFile = function(id) {
+            const fileObj = state.publicFiles.find(f => f.id === id);
+            if (!fileObj || !fileObj.dataUrl) {
+                showToast('File tidak ditemukan atau rusak.', 'error');
+                return;
+            }
+            const link = document.createElement('a');
+            link.href = fileObj.dataUrl;
+            link.download = fileObj.fileName || 'Dokumen_RT';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast(`Mengunduh "${fileObj.fileName}"...`, 'success');
+        };
+
+        // ================= PENGATURAN IDENTITAS RT & LOGO =================
+
+        function updateSettingsLogoPreview(dataUrl) {
+            const previewImg = document.getElementById('settings-logo-preview');
+            const placeholderIcon = document.getElementById('settings-logo-placeholder');
+            const removeBtn = document.getElementById('btn-remove-logo');
+
+            if (dataUrl) {
+                previewImg.src = dataUrl;
+                previewImg.classList.remove('hidden');
+                placeholderIcon.classList.add('hidden');
+                removeBtn.classList.remove('hidden');
+                removeBtn.classList.add('inline-flex');
+            } else {
+                previewImg.src = '';
+                previewImg.classList.add('hidden');
+                placeholderIcon.classList.remove('hidden');
+                removeBtn.classList.add('hidden');
+                removeBtn.classList.remove('inline-flex');
+            }
+        }
+
+        window.handleLogoUpload = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                const img = new Image();
+                img.onload = function() {
+                    // Kompresi ukuran logo ke maks 240x240px agar ringan
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 240;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+
+                    const compressedDataUrl = canvas.toDataURL('image/png', 0.85);
+                    state.tempLogoDataUrl = compressedDataUrl;
+                    updateSettingsLogoPreview(compressedDataUrl);
+                    showToast('Logo siap disimpan. Klik "Simpan Pengaturan" untuk menerapkan.', 'info');
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.removeLogo = function() {
+            state.tempLogoDataUrl = "";
+            document.getElementById('set-logo-file').value = "";
+            updateSettingsLogoPreview("");
+        };
+
+        window.openSettingsModal = function() {
+            if (!state.isAdmin) return;
+            document.getElementById('set-rt-name').value = state.settings.rtName;
+            document.getElementById('set-rt-location').value = state.settings.rtLocation;
+            document.getElementById('set-ketua').value = state.settings.ketuaName;
+            document.getElementById('set-sekretaris').value = state.settings.sekretarisName || DEFAULT_SETTINGS.sekretarisName;
+            document.getElementById('set-bendahara').value = state.settings.bendaharaName;
+            document.getElementById('set-new-pin').value = '';
+            document.getElementById('set-logo-file').value = '';
+
+            state.tempLogoDataUrl = state.settings.logoDataUrl || "";
+            updateSettingsLogoPreview(state.tempLogoDataUrl);
+
+            openModal('modal-settings');
+        };
+
+        window.submitSettings = async function(e) {
+            e.preventDefault();
+            if (!state.isAdmin) return;
+
+            const newPin = document.getElementById('set-new-pin').value.trim();
+            const updatedSettings = {
+                rtName: document.getElementById('set-rt-name').value.trim(),
+                rtLocation: document.getElementById('set-rt-location').value.trim(),
+                ketuaName: document.getElementById('set-ketua').value.trim(),
+                sekretarisName: document.getElementById('set-sekretaris').value.trim(),
+                bendaharaName: document.getElementById('set-bendahara').value.trim(),
+                adminPin: newPin.length >= 4 ? newPin : state.settings.adminPin,
+                logoDataUrl: state.tempLogoDataUrl || ""
+            };
+
+            closeModal('modal-settings');
+
+            if (state.useFirestore && state.db) {
+                try {
+                    const settingsRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_config', 'main');
+                    await setDoc(settingsRef, updatedSettings);
+                    showToast('Identitas, logo & pengaturan RT berhasil disimpan.', 'success');
+                } catch (err) {
+                    console.error("Gagal simpan settings:", err);
+                    showToast('Gagal menyimpan pengaturan.', 'error');
+                }
+            } else {
+                state.settings = updatedSettings;
+                saveToLocalStorage();
+                renderHeaderAndInfo();
+                showToast('Identitas, logo & pengaturan RT berhasil disimpan.', 'success');
+            }
+        };
+
+        window.resetDemoData = async function() {
+            if (!state.isAdmin) return;
+            closeModal('modal-settings');
+            const defaultsTx = generateDefaultTransactions();
+            const defaultsRes = generateDefaultResidents();
+
+            if (state.useFirestore && state.db) {
+                try {
+                    // Hapus semua transaksi & warga yang ada lalu isi ulang default
+                    for (const tx of state.transactions) {
+                        await deleteDoc(doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_transactions', tx.id));
+                    }
+                    for (const tx of defaultsTx) {
+                        await setDoc(doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_transactions', tx.id), tx);
+                    }
+                    for (const res of state.residents) {
+                        await deleteDoc(doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_residents', res.id));
+                    }
+                    for (const res of defaultsRes) {
+                        await setDoc(doc(state.db, 'artifacts', state.appId, 'public', 'data', 'kas_rt_residents', res.id), res);
+                    }
+                    showToast('Data simulasi awal (Kas & Daftar Warga) berhasil dipulihkan.', 'info');
+                } catch (err) {
+                    console.error(err);
+                }
+            } else {
+                state.transactions = defaultsTx;
+                state.residents = defaultsRes;
+                saveToLocalStorage();
+                refreshUI();
+                showToast('Data simulasi awal (Kas & Daftar Warga) berhasil dipulihkan.', 'info');
+            }
+        };
+
+        // ================= EKSPOR DATA KAS KE CSV =================
+
+        window.exportToCSV = function() {
+            const period = document.getElementById('filter-period').value;
+            const filtered = state.transactions
+                .filter(tx => period === 'ALL' || tx.date.startsWith(period))
+                .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            if (filtered.length === 0) {
+                showToast('Tidak ada data transaksi untuk diekspor.', 'error');
+                return;
+            }
+
+            const headers = ['Tanggal', 'Jenis Transaksi', 'Kategori', 'Keterangan', 'Nominal (Rp)'];
+            const rows = filtered.map(tx => [
+                tx.date,
+                tx.type,
+                `"${tx.category.replace(/"/g, '""')}"`,
+                `"${tx.description.replace(/"/g, '""')}"`,
+                tx.type === 'PEMASUKAN' ? tx.amount : -tx.amount
+            ]);
+
+            const csvContent = "data:text/csv;charset=utf-8,"
+                + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            const fileLabel = period === 'ALL' ? 'Keseluruhan' : period;
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `Laporan_Kas_RT_${fileLabel}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast('File laporan CSV berhasil diunduh.', 'success');
+        };
+
+        // ================= HELPER UTILITIES =================
+
+        window.openModal = function(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        };
+
+        window.closeModal = function(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        };
+
+        function formatRupiah(angka) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(angka);
+        }
+
+        function formatTanggalIndo(dateStr) {
+            if (!dateStr) return '-';
+            const [y, m, d] = dateStr.split('-');
+            const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+            return `${parseInt(d, 10)} ${bulan[parseInt(m, 10) - 1]} ${y}`;
+        }
+
+        function formatMonthYear(ymStr, short = false) {
+            const [y, m] = ymStr.split('-');
+            const bulanFull = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const bulanShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+            const idx = parseInt(m, 10) - 1;
+            return `${short ? bulanShort[idx] : bulanFull[idx]} ${y}`;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            let bgClass = 'bg-slate-800 text-white';
+            let icon = 'fa-circle-info';
+            if (type === 'success') {
+                bgClass = 'bg-emerald-700 text-white';
+                icon = 'fa-circle-check';
+            } else if (type === 'error') {
+                bgClass = 'bg-rose-600 text-white';
+                icon = 'fa-circle-exclamation';
+            }
+
+            toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs sm:text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Jalankan saat halaman selesai dimuat
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
